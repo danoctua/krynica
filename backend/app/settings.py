@@ -1,0 +1,41 @@
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
+
+    database_url: str = "postgresql+asyncpg://krynica:krynica@localhost:5432/krynica"
+    allowed_origins: str = "http://localhost:3000"
+
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_timeout: float = 20.0
+    # Local testing only: answer AI requests with canned data instead of calling Gemini.
+    gemini_fake: bool = False
+    gemini_fake_delay_ms: int = 0
+    prompt_version: str = "v1"
+    ai_rate_per_ip_hour: int = 20
+    ai_global_per_day: int = 500
+    ai_max_concurrency: int = 4
+    ip_hash_secret: str = ""
+
+    http_cache_enabled: bool = False
+    http_cache_ttl: int = 604800
+
+    forwarded_allow_ips: str = "127.0.0.1"
+
+    @property
+    def origins(self) -> list[str]:
+        return [o.strip().rstrip("/") for o in self.allowed_origins.split(",") if o.strip()]
+
+    @property
+    def effective_prompt_version(self) -> str:
+        """Fake answers get their own cache namespace so real mode never serves them."""
+        return f"{self.prompt_version}-fake" if self.gemini_fake else self.prompt_version
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

@@ -1,0 +1,9 @@
+{
+  "name": "krynica-bridge",
+  "private": true,
+  "type": "module",
+  "description": "Official to classical orthography conversion step of the ETL (ARCHITECTURE D3, D4)",
+  "dependencies": {
+    "taraskevizer": "11.0.5"
+  }
+}

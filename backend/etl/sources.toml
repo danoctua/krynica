@@ -1,0 +1,27 @@
+# Pinned inputs (PLAN.md §0.1). To refresh data: change a pin here, then re-run the ETL.
+
+[versions]
+grammardb = "gdb-202601"
+tarask = "tarask-4c9915f"
+verbum = "verbum-d4c9580"
+
+[files.grammardb]
+url = "https://github.com/Belarus/GrammarDB/releases/download/RELEASE-202601/RELEASE-202601.zip"
+path = "RELEASE-202601.zip"
+sha256 = "393756f3cb5c94ab86cdbd64b95fa9d096775f559ae65de6375ebb6d5571df00"
+
+[files.tarask]
+url = "https://raw.githubusercontent.com/375gnu/spell-be-tarask/4c9915fd65223795e92867e52e9ce03a55010cad/wordlist"
+path = "tarask-wordlist"
+sha256 = "b1b69c50afb1433d47430b2932f6eb43d3925d683e2da0041bd5a2a0b601826a"
+
+# verbum/slouniki is never cloned (about 15 GB): only these files are fetched.
+[files.rbs10]
+url = "https://raw.githubusercontent.com/verbumby/slouniki/d4c958001756e6059f822ea992a7a1e1745f3931/rbs10/rbs10.html"
+path = "verbum/rbs10.html"
+sha256 = "03bc2b0a2734cc5a9475d36c36d930eb04eabf6234e16c19f3b43dbdab39f054"
+
+[files.brs]
+url = "https://raw.githubusercontent.com/verbumby/slouniki/d4c958001756e6059f822ea992a7a1e1745f3931/brs/brs.dsl"
+path = "verbum/brs.dsl"
+sha256 = "f98cc272b77ad6a8d30e2690e1a86e617803fe6cae7acca94aa7961faeefe106"

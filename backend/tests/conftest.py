@@ -1,0 +1,87 @@
+import asyncio
+import os
+from pathlib import Path
+
+import asyncpg
+import httpx
+import pytest
+from alembic import command
+from alembic.config import Config
+
+from app.main import create_app
+from app.settings import Settings
+from etl.__main__ import SAMPLE_INPUTS
+from etl.load import asyncpg_dsn, load
+
+BACKEND = Path(__file__).resolve().parent.parent
+TEST_DATABASE_URL = os.environ.get(
+    "TEST_DATABASE_URL", "postgresql+asyncpg://krynica:krynica@localhost:5432/krynica_test"
+)
+
+
+def migrate(url: str) -> None:
+    config = Config(str(BACKEND / "alembic.ini"))
+    config.set_main_option("script_location", str(BACKEND / "alembic"))
+    config.set_main_option("sqlalchemy.url", url)
+    config.attributes["configure_logger"] = False
+    command.upgrade(config, "head")
+
+
+@pytest.fixture(scope="session")
+async def database() -> str:
+    """A freshly migrated database holding the sample dataset."""
+    server, name = asyncpg_dsn(TEST_DATABASE_URL).rsplit("/", 1)
+    assert name.endswith("_test"), "tests drop their database: its name must end in _test"
+    admin = await asyncpg.connect(f"{server}/postgres")
+    try:
+        await admin.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+        await admin.execute(f'CREATE DATABASE "{name}"')
+    finally:
+        await admin.close()
+    await asyncio.to_thread(migrate, TEST_DATABASE_URL)
+    await load(TEST_DATABASE_URL, SAMPLE_INPUTS, sample=True)
+    return TEST_DATABASE_URL
+
+
+@pytest.fixture(scope="session")
+async def db(database):
+    connection = await asyncpg.connect(asyncpg_dsn(database))
+    yield connection
+    await connection.close()
+
+
+def make_settings(database: str, **overrides) -> Settings:
+    values = {
+        "database_url": database,
+        "gemini_api_key": "",
+        "gemini_fake": False,
+        "prompt_version": "v1",
+        "ai_rate_per_ip_hour": 20,
+        "ai_global_per_day": 500,
+        "http_cache_enabled": False,
+        "allowed_origins": "http://localhost:3000",
+    }
+    return Settings(_env_file=None, **(values | overrides))
+
+
+@pytest.fixture
+async def make_client(database, db):
+    """Build an API client with chosen settings and AI client."""
+    opened = []
+    await db.execute("TRUNCATE ai_cache, ai_rate")
+
+    def factory(ai_client=None, **overrides) -> httpx.AsyncClient:
+        app = create_app(make_settings(database, **overrides), ai_client=ai_client)
+        client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+        opened.append((client, app))
+        return client
+
+    yield factory
+    for client, app in opened:
+        await client.aclose()
+        await app.state.engine.dispose()
+
+
+@pytest.fixture
+def client(make_client) -> httpx.AsyncClient:
+    return make_client()

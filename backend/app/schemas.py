@@ -1,0 +1,120 @@
+"""Response models (ARCHITECTURE §7). `frontend/src/lib/types.ts` mirrors these."""
+
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+Status = Literal["yes", "no", "legacy", "nonstandard"]
+Mode = Literal["all", "official", "classical"]
+Standard = Literal["official", "classical"]
+Origin = Literal[
+    "belarusian", "polonism", "russianism", "ukrainianism", "dialectism", "typo", "unknown"
+]
+Confidence = Literal["high", "medium", "low"]
+
+
+class SourceRef(BaseModel):
+    id: str
+    short: str
+    title: str
+
+
+class StandardStatus(BaseModel):
+    status: Status
+    sources: list[SourceRef] = []
+    # False when the word was matched by an inflected form that this standard's data lacks.
+    form_found: bool = True
+
+
+class Bridge(BaseModel):
+    to_standard: Standard
+    lemma: str
+    key: str
+
+
+class Gloss(BaseModel):
+    ru: str
+    source: str
+
+
+class FormItem(BaseModel):
+    form: str
+    standard: Literal["official", "classical", "nonstandard"]
+
+
+class BeResult(BaseModel):
+    lemma: str
+    key: str
+    pos: str | None
+    matched_form: str | None
+    official: StandardStatus
+    classical: StandardStatus
+    bridge: Bridge | None
+    gloss: Gloss | None
+    note: str | None
+    forms: list[FormItem]
+
+
+class RuOfficial(BaseModel):
+    lemma: str
+    key: str
+    source: str
+
+
+class RuClassical(BaseModel):
+    lemma: str
+    key: str
+    derived: bool
+
+
+class RuResult(BaseModel):
+    lemma: str
+    key: str
+    official: list[RuOfficial]
+    classical: list[RuClassical]
+
+
+class Suggestion(BaseModel):
+    lemma: str
+    key: str
+    official: bool
+    classical: bool
+
+
+class AiCachedSummary(BaseModel):
+    likely_origin: Origin
+    # First alternative that was verified against the dictionaries, if any.
+    suggestion: str | None = None
+
+
+class CheckResponse(BaseModel):
+    query: str
+    key: str
+    dataset: str
+    be: list[BeResult]
+    ru: RuResult | None
+    suggestions: list[Suggestion]
+    ai_cached: AiCachedSummary | None
+
+
+class Alternative(BaseModel):
+    word: str
+    key: str | None
+    verified: bool
+
+
+class AiRequest(BaseModel):
+    q: str = Field(max_length=200)
+
+
+class AiResponse(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())
+
+    key: str
+    cached: bool
+    model: str
+    likely_origin: Origin
+    summary: str
+    confidence: Confidence
+    alternatives_official: list[Alternative]
+    alternatives_classical: list[Alternative]

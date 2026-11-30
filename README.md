@@ -1,0 +1,203 @@
+# Крыніца
+
+Checks whether a Belarusian word exists in the official and the classical orthography, and
+from which dictionaries that is known. Russian words get Belarusian equivalents. An opt-in
+AI breakdown (Gemini) covers words the dictionaries do not settle. Works on the web and as a
+Telegram Mini App; every word has a shareable `/w/<word>` address with a preview image.
+
+- [SPEC.md](SPEC.md): what it does.
+- [ARCHITECTURE.md](ARCHITECTURE.md): data sources, schema, API and the decisions behind them.
+
+```
+compose.yaml  the whole stack on one machine
+frontend/     Next.js 16 (Vercel): search, /w/[word], /og/[key], Telegram
+backend/      FastAPI + PostgreSQL 16 (Docker): /api/check, /api/ai-analyze, /health
+  etl/        builds the dictionary database from pinned sources
+```
+
+## Run with Docker
+
+Needs only Docker with Compose. From the repository root:
+
+```sh
+docker compose up -d --build           # database, migration, API and web app
+docker compose run --rm --build etl    # load the dictionaries (first time only)
+```
+
+Open <http://localhost:3000> and try `роварамі`, `сьнег`, `велосипед` and `мейсца`. Until
+the second command has run, every word shows as not found. The API is on
+<http://localhost:8000>.
+
+The load downloads the pinned sources (kept in a volume for later runs) and replaces the
+dataset in one transaction; the API keeps answering meanwhile. It takes a few minutes and
+about 0.9 GB of database space. For a quick trial, load the small committed sample instead.
+It **replaces** whatever is loaded:
+
+```sh
+docker compose run --rm --build etl python -m etl --sample
+```
+
+Everyday commands:
+
+```sh
+docker compose logs -f api web         # follow the logs
+docker compose up -d --build           # apply code changes
+docker compose down                    # stop; the data is kept
+docker compose down -v                 # stop and delete the data
+```
+
+**Settings** are optional locally: copy [backend/.env.example](backend/.env.example) to
+`backend/.env`, edit it and run `docker compose up -d` again.
+
+**AI analysis** needs `GEMINI_API_KEY` in `backend/.env`. To try the interface without a
+key or any cost:
+
+```sh
+GEMINI_FAKE=true GEMINI_FAKE_DELAY_MS=6000 docker compose up -d
+```
+
+**Other ports**: set them in the shell, not in `backend/.env`, so the web app sees them
+too, and allow the new web address:
+
+```sh
+WEB_PORT=3200 API_PORT=8200 ALLOWED_ORIGINS=http://localhost:3200 docker compose up -d --build
+```
+
+`DB_PORT` moves the database. The `NEXT_PUBLIC_*` values are compiled into the web app, so
+changing one needs `--build`.
+
+## Develop without rebuilding images
+
+Needs [uv](https://docs.astral.sh/uv/), Node 22.18 or newer and pnpm; only the database
+runs in Docker. If the whole stack is up, free the ports first with
+`docker compose stop api web`.
+
+Backend:
+
+```sh
+cd backend
+docker compose up -d --wait db
+uv run alembic upgrade head
+uv run python -m etl --sample    # only for an empty database: it replaces the data
+uv run uvicorn app.main:app --reload
+```
+
+Frontend, in a second terminal:
+
+```sh
+cd frontend
+pnpm install
+pnpm dev
+```
+
+If port 5432 or 8000 is taken, see `DB_PORT` and `DATABASE_URL` in
+[backend/.env.example](backend/.env.example), and `uvicorn --port` with the two API URLs in
+[frontend/.env.example](frontend/.env.example).
+
+`uv run python -m etl` loads the full dictionaries, downloading into `backend/data-cache/`
+(the bridge step runs `npm ci` in `etl/bridge` on first use). On the build machine it took
+about two minutes and 0.8 GB of memory. `--skip-fetch` reuses downloaded files;
+`--only grammardb,tarask,verbum,bridge` loads some stages (the result still replaces the
+whole dataset). To refresh the data, change the pins in `etl/sources.toml` and run the ETL
+this way once, which records new checksums.
+
+## Tests
+
+```sh
+cd backend  && uv run pytest && uv run ruff check     # needs the db service
+cd frontend && pnpm lint && pnpm test && pnpm build
+cd frontend && pnpm exec playwright install chromium  # once
+cd frontend && pnpm test:e2e
+```
+
+The end-to-end tests start their own API (port 8100) on a fresh `krynica_e2e` database with
+fake AI answers, build the frontend, serve it on port 3100 and drive it in Chromium at
+390×844 and 1280×900, including a simulated Telegram. Screenshots and preview images go to
+`frontend/test-results/screens` (or `SHOTS_DIR`). They overwrite `frontend/.next`, so run
+`pnpm build` again before serving a production build.
+
+## Configuration
+
+### Backend (`backend/.env`)
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DATABASE_URL` | local compose database | SQLAlchemy asyncpg URL |
+| `ALLOWED_ORIGINS` | `http://localhost:3000` | CORS origins, comma-separated |
+| `GEMINI_API_KEY` | empty | AI analysis answers 503 without it |
+| `GEMINI_MODEL` | `gemini-3.8-flash` | |
+| `GEMINI_FAKE`, `GEMINI_FAKE_DELAY_MS` | `false`, `0` | canned answers for local testing |
+| `AI_RATE_PER_IP_HOUR` | `20` | uncached AI calls per visitor |
+| `AI_GLOBAL_PER_DAY` | `500` | uncached AI calls in total |
+| `IP_HASH_SECRET` | empty | salt for hashed IPs; set it in production |
+| `HTTP_CACHE_ENABLED` | `false` | `Cache-Control` on dictionary answers |
+| `HTTP_CACHE_TTL` | `604800` | seconds |
+| `FORWARDED_ALLOW_IPS` | Compose: Caddy's address | proxies trusted for the client IP |
+| `PROMPT_VERSION` | `v1` | change to discard cached AI answers |
+| `POSTGRES_PASSWORD` | `krynica` | Compose only |
+| `DB_PORT`, `API_PORT` | `5432`, `8000` | Compose only, bound to 127.0.0.1 |
+| `WEB_PORT` | `3000` | root `compose.yaml` only; set it in the shell |
+| `GEMINI_TIMEOUT`, `AI_MAX_CONCURRENCY` | `20`, `4` | seconds per AI call; calls at once per worker |
+| `API_DOMAIN` | `api.krynica.essentis.xyz` | Caddy |
+
+### Frontend (`frontend/.env.local`)
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `BACKEND_API_URL` | `http://localhost:8000` | used by server rendering and preview images |
+| `NEXT_PUBLIC_API_URL` | `http://localhost:8000` | used by the browser; fixed at build time |
+| `CACHE_ENABLED` | `false` | 7-day caching of server lookups and preview images |
+| `NEXT_PUBLIC_SITE_URL` | current origin | public address in share links and previews |
+| `NEXT_PUBLIC_TELEGRAM_URL` | empty | adds a «Telegram» header link |
+
+## Deploy
+
+Not done automatically. Replace the domains if yours differ. The server runs Compose from
+`backend/`, which has no web service: the frontend lives on Vercel.
+
+1. **Server** (2 vCPU, 4 GB, Docker). Open ports 80 and 443. Clone the repository, then
+   create `backend/.env`:
+   ```sh
+   POSTGRES_PASSWORD=<random, letters and digits: it goes into a URL>
+   ALLOWED_ORIGINS=https://krynica.essentis.xyz
+   IP_HASH_SECRET=<random>
+   GEMINI_API_KEY=<key>
+   ```
+   Set the password before the first start: the database keeps the one it was created with.
+2. **DNS** in `essentis.xyz`: `api.krynica` A record to the server; `krynica` CNAME to
+   `cname.vercel-dns.com` (or the value Vercel shows for the domain).
+3. **Start and load**:
+   ```sh
+   cd backend
+   docker compose --profile prod up -d --build
+   docker compose --profile etl run --rm --build etl
+   curl https://api.krynica.essentis.xyz/health
+   ```
+4. **Vercel**: new project with root directory `frontend`. Environment:
+   `BACKEND_API_URL` and `NEXT_PUBLIC_API_URL` = `https://api.krynica.essentis.xyz`,
+   `NEXT_PUBLIC_SITE_URL` = `https://krynica.essentis.xyz`, `CACHE_ENABLED` = `false`.
+   Deploy and add the domain `krynica.essentis.xyz`.
+5. **Telegram**: in @BotFather run `/newbot`, then `/newapp` with the URL
+   `https://krynica.essentis.xyz`. Put the app link in `NEXT_PUBLIC_TELEGRAM_URL` and
+   redeploy.
+6. **Backup**: only the AI cache cannot be rebuilt. Nightly, from `backend/`:
+   ```sh
+   docker compose exec -T db pg_dump -U krynica -t ai_cache krynica | gzip > ai_cache.sql.gz
+   ```
+7. **Turn caching on** once everything looks right: `HTTP_CACHE_ENABLED=true` on the server
+   (`docker compose --profile prod up -d`) and `CACHE_ENABLED=true` in Vercel. With caching
+   on, a new AI result can take up to 7 days to show on an already cached word page.
+
+## Data and licences
+
+| Source | Used for | Licence |
+| --- | --- | --- |
+| [GrammarDB](https://github.com/Belarus/GrammarDB) (bnkorpus.info) | official orthography, word forms | CC BY-SA 4.0 |
+| [spell-be-tarask](https://github.com/375gnu/spell-be-tarask) | classical orthography | CC BY-SA 3.0 |
+| [verbum.by sources](https://github.com/verbumby/slouniki) | Russian and Belarusian glosses | none stated |
+| [taraskevizer](https://github.com/GooseOb/taraskevizer) | official to classical conversion | MIT |
+| pymorphy3, OpenCorpora | Russian lemmas | MIT, CC BY-SA |
+| IBM Plex Sans, Alegreya | type | SIL OFL |
+
+Only a word's presence and short glosses are stored, never full dictionary articles. The
+combined dataset derives from CC BY-SA material, so publish it only under CC BY-SA.

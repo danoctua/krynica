@@ -1,0 +1,90 @@
+"""SQLAlchemy 2.0 mapping of the schema created by alembic/versions/0001_initial.py."""
+
+from datetime import datetime
+
+from sqlalchemy import ForeignKey, SmallInteger, Text, func
+from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class Base(DeclarativeBase):
+    type_annotation_map = {str: Text}
+
+
+class Source(Base):
+    __tablename__ = "sources"
+    id: Mapped[str] = mapped_column(primary_key=True)
+    title: Mapped[str]
+    short: Mapped[str]
+    category: Mapped[str]
+    license: Mapped[str | None]
+    url: Mapped[str | None]
+
+
+class Lemma(Base):
+    __tablename__ = "lemmas"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    lemma_display: Mapped[str]
+    lemma_normalized: Mapped[str]
+    lang: Mapped[str]
+    pos: Mapped[str | None]
+    in_official: Mapped[bool] = mapped_column(default=False)
+    official_legacy: Mapped[bool] = mapped_column(default=False)
+    in_classical: Mapped[bool] = mapped_column(default=False)
+    sources_json: Mapped[list] = mapped_column(JSONB, default=list)
+
+
+class Wordform(Base):
+    __tablename__ = "wordforms"
+    form_normalized: Mapped[str] = mapped_column(primary_key=True)
+    lemma_id: Mapped[int] = mapped_column(
+        ForeignKey("lemmas.id", ondelete="CASCADE"), primary_key=True
+    )
+    standard: Mapped[str] = mapped_column(primary_key=True)
+    tag: Mapped[str | None]
+
+
+class LemmaLink(Base):
+    __tablename__ = "lemma_links"
+    official_lemma_id: Mapped[int] = mapped_column(
+        ForeignKey("lemmas.id", ondelete="CASCADE"), primary_key=True
+    )
+    classical_lemma_id: Mapped[int] = mapped_column(
+        ForeignKey("lemmas.id", ondelete="CASCADE"), primary_key=True
+    )
+    method: Mapped[str] = mapped_column(default="taraskevizer")
+
+
+class Translation(Base):
+    __tablename__ = "translations"
+    ru_lemma_id: Mapped[int] = mapped_column(
+        ForeignKey("lemmas.id", ondelete="CASCADE"), primary_key=True
+    )
+    be_lemma_id: Mapped[int] = mapped_column(
+        ForeignKey("lemmas.id", ondelete="CASCADE"), primary_key=True
+    )
+    source_id: Mapped[str] = mapped_column(ForeignKey("sources.id"), primary_key=True)
+    rank: Mapped[int] = mapped_column(SmallInteger)
+
+
+class AiCache(Base):
+    __tablename__ = "ai_cache"
+    normalized_word: Mapped[str] = mapped_column(primary_key=True)
+    prompt_version: Mapped[str] = mapped_column(primary_key=True)
+    model: Mapped[str]
+    response_json: Mapped[dict] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now()
+    )
+
+
+class AiRate(Base):
+    __tablename__ = "ai_rate"
+    bucket: Mapped[str] = mapped_column(primary_key=True)
+    count: Mapped[int] = mapped_column(default=0)
+
+
+class DatasetMeta(Base):
+    __tablename__ = "dataset_meta"
+    key: Mapped[str] = mapped_column(primary_key=True)
+    value: Mapped[str]

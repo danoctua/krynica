@@ -1,0 +1,86 @@
+// Mirrors backend/app/schemas.py.
+
+export type Status = "yes" | "no" | "legacy" | "nonstandard";
+export type Mode = "all" | "official" | "classical";
+export type Standard = "official" | "classical";
+export type Origin =
+  | "belarusian"
+  | "polonism"
+  | "russianism"
+  | "ukrainianism"
+  | "dialectism"
+  | "typo"
+  | "unknown";
+export type Confidence = "high" | "medium" | "low";
+
+export interface SourceRef {
+  id: string;
+  short: string;
+  title: string;
+}
+
+export interface StandardStatus {
+  status: Status;
+  sources: SourceRef[];
+  form_found: boolean;
+}
+
+export interface Bridge {
+  to_standard: Standard;
+  lemma: string;
+  key: string;
+}
+
+export interface BeResult {
+  lemma: string;
+  key: string;
+  pos: string | null;
+  matched_form: string | null;
+  official: StandardStatus;
+  classical: StandardStatus;
+  bridge: Bridge | null;
+  gloss: { ru: string; source: string } | null;
+  note: string | null;
+  forms: { form: string; standard: "official" | "classical" | "nonstandard" }[];
+}
+
+export interface RuResult {
+  lemma: string;
+  key: string;
+  official: { lemma: string; key: string; source: string }[];
+  classical: { lemma: string; key: string; derived: boolean }[];
+}
+
+export interface Suggestion {
+  lemma: string;
+  key: string;
+  official: boolean;
+  classical: boolean;
+}
+
+export interface CheckResponse {
+  query: string;
+  key: string;
+  dataset: string;
+  be: BeResult[];
+  ru: RuResult | null;
+  suggestions: Suggestion[];
+  ai_cached: { likely_origin: Origin; suggestion: string | null } | null;
+}
+
+export interface Alternative {
+  word: string;
+  key: string | null;
+  verified: boolean;
+}
+
+export interface AiResponse {
+  key: string;
+  cached: boolean;
+  model: string;
+  likely_origin: Origin;
+  summary: string;
+  confidence: Confidence;
+  alternatives_official: Alternative[];
+  alternatives_classical: Alternative[];
+}

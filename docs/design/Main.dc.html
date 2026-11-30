@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="be">
+<head>
+<meta charset="utf-8">
+<title>Krynica — роварамі</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Alegreya:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#e08a5c}a:hover{color:#f0a57d}
+:focus-visible{outline:2px solid #e08a5c;outline-offset:3px}
+@media (prefers-reduced-motion: no-preference){a,button{transition:color 150ms ease-out,background-color 150ms ease-out}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; overflow-y: auto; background: #1a1714; color: #ece4d7; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; gap: 20px; padding: 16px 16px 40px">
+
+  <header style="display: flex; align-items: center; justify-content: space-between; height: 44px">
+    <a href="Home.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #ece4d7">
+      <svg width="20" height="20" viewBox="0 0 21 21" aria-hidden="true"><rect x="7.7" y="0.7" width="5.6" height="5.6" rx="0.6" fill="#e08a5c"/><rect x="0.7" y="7.7" width="5.6" height="5.6" rx="0.6" fill="#e08a5c"/><rect x="14.7" y="7.7" width="5.6" height="5.6" rx="0.6" fill="#e08a5c"/><rect x="7.7" y="14.7" width="5.6" height="5.6" rx="0.6" fill="#e08a5c"/></svg>
+      <span style="font-size: 20px; font-weight: 500; letter-spacing: -0.01em">крыніца</span>
+    </a>
+    <a href="#about" style="height: 44px; display: flex; align-items: center; font-size: 14px; color: #a89c8c; text-decoration: none">Пра праект</a>
+  </header>
+
+  <div style="display: flex; flex-direction: column; gap: 10px">
+    <label for="q" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Слова</label>
+    <div style="display: flex; align-items: center; gap: 10px; height: 56px; padding: 0 4px 0 14px; border-radius: 6px; background: #231f1b; border: 1px solid #4a4238">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#a89c8c" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input id="q" value="роварамі" style="flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: #ece4d7; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 20px">
+      <button aria-label="Ачысціць" style="width: 44px; height: 44px; border-radius: 6px; border: 0; background: transparent; color: #a89c8c; display: flex; align-items: center; justify-content: center; cursor: pointer">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+      </button>
+    </div>
+    <div role="radiogroup" aria-label="Правапіс" style="display: flex; padding: 3px; border-radius: 6px; border: 1px solid #36302a">
+      <sc-for list="{{ segs }}" as="s" hint-placeholder-count="3">
+        <button role="radio" aria-checked="{{ s.checked }}" onClick="{{ s.pick }}" style="flex: 1; height: 38px; border: 0; border-radius: 4px; background: {{ s.bg }}; color: {{ s.fg }}; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 14px; font-weight: 500; cursor: pointer">{{ s.label }}</button>
+      </sc-for>
+    </div>
+  </div>
+
+  <article style="display: flex; flex-direction: column; gap: 20px; padding: 20px 18px; border-radius: 10px; background: #231f1b">
+    <div style="display: flex; flex-direction: column; gap: 4px">
+      <h1 style="margin: 0; font-family: Alegreya, Georgia, serif; font-size: 48px; line-height: 1; font-weight: 500; letter-spacing: -0.02em">ро́вар</h1>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #a89c8c">Назоўнік, мужчынскі род. Вы шукалі форму «роварамі».</p>
+    </div>
+
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 14px; border-radius: 6px; background: #7EE0A6; color: #072414">
+        <span style="font-size: 16px; font-weight: 500">Афіцыйны правапіс</span>
+        <span style="display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>ёсць</span>
+      </div>
+      <div style="display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 14px; border-radius: 6px; background: #7EE0A6; color: #072414">
+        <span style="font-size: 16px; font-weight: 500">Клясычны правапіс</span>
+        <span style="display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 500"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>ёсць</span>
+      </div>
+    </div>
+
+    <section style="display: flex; flex-direction: column">
+      <h2 style="margin: 0 0 6px; font-size: 14px; font-weight: 500; color: #a89c8c">Крыніцы ({{ sourceCount }})</h2>
+      <sc-for list="{{ sources }}" as="s" hint-placeholder-count="3">
+        <div style="display: flex; flex-direction: column; gap: 2px; padding: 12px 0; border-top: 1px solid #36302a">
+          <div style="display: flex; justify-content: space-between; gap: 12px">
+            <span style="font-size: 16px; font-weight: 500">{{ s.abbr }}</span>
+            <span style="font-size: 14px; color: #a89c8c">{{ s.tag }}</span>
+          </div>
+          <span style="font-size: 14px; line-height: 1.45; color: #a89c8c">{{ s.name }}. {{ s.note }}</span>
+        </div>
+      </sc-for>
+    </section>
+
+    <button onClick="{{ share }}" style="height: 48px; border-radius: 6px; border: 1px solid #4a4238; background: transparent; color: #ece4d7; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 16px; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 13v6a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/></svg>
+      <span>{{ shareLabel }}</span>
+    </button>
+  </article>
+
+  <sc-if value="{{ aiClosed }}" hint-placeholder-val="{{ true }}">
+    <button onClick="{{ toggleAi }}" style="align-self: flex-start; height: 44px; padding: 0 2px; border: 0; background: transparent; color: #e08a5c; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-size: 16px; font-weight: 500; display: flex; align-items: center; gap: 8px; cursor: pointer">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/></svg>
+      Разабраць з ШІ
+    </button>
+  </sc-if>
+  <sc-if value="{{ aiOpen }}" hint-placeholder-val="{{ false }}">
+    <section style="display: flex; flex-direction: column; gap: 14px; padding: 18px; border-radius: 10px; border: 1px solid #36302a">
+      <div style="display: flex; align-items: center; justify-content: space-between">
+        <h2 style="margin: 0; display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 500">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#e08a5c" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z"/></svg>
+          Разбор ШІ
+        </h2>
+        <button onClick="{{ toggleAi }}" aria-label="Схаваць разбор" style="width: 44px; height: 44px; border: 0; border-radius: 6px; background: transparent; color: #a89c8c; display: flex; align-items: center; justify-content: center; cursor: pointer">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <dl style="margin: 0; display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 16px; row-gap: 6px; font-size: 14px">
+        <dt style="color: #a89c8c">Паходжанне</dt><dd style="margin: 0">запазычанне праз польскую</dd>
+        <dt style="color: #a89c8c">Упэўненасць</dt><dd style="margin: 0">высокая</dd>
+      </dl>
+      <p style="margin: 0; font-size: 16px; line-height: 1.55">Літаратурнае слова, замацаванае ў абодвух правапісах. Паходзіць ад польскага «rower», сінонім «веласіпед».</p>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #a89c8c">ШІ можа памыляцца. Факты вышэй узятыя са слоўнікаў.</p>
+    </section>
+  </sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { mode: 'all', aiOpen: false, shared: false };
+  }
+  renderVals() {
+    const mode = this.state.mode;
+    const all = [
+      { abbr: 'ТСБМ', name: 'Тлумачальны слоўнік беларускай мовы', note: 'Веласіпед.', tag: 'афіцыйны', cat: 'official' },
+      { abbr: 'СБМ-2012', name: 'Слоўнік беларускай мовы', note: 'ро́вар, -а, м.', tag: 'афіцыйны', cat: 'official' },
+      { abbr: 'КлСл', name: 'Слоўнік клясычнага правапісу', note: 'ро́вар, -а, м.', tag: 'клясычны', cat: 'classical' }
+    ];
+    const sources = mode === 'all' ? all : all.filter((s) => s.cat === mode);
+    const defs = [
+      { id: 'all', label: 'Усе' },
+      { id: 'official', label: 'Афіцыйны' },
+      { id: 'classical', label: 'Клясычны' }
+    ];
+    const segs = defs.map((d) => {
+      const on = d.id === mode;
+      return {
+        label: d.label,
+        checked: on ? 'true' : 'false',
+        bg: on ? '#36302a' : 'transparent',
+        fg: on ? '#ece4d7' : '#a89c8c',
+        pick: () => this.setState({ mode: d.id })
+      };
+    });
+    return {
+      segs,
+      sources,
+      sourceCount: sources.length,
+      aiOpen: this.state.aiOpen,
+      aiClosed: !this.state.aiOpen,
+      toggleAi: () => this.setState({ aiOpen: !this.state.aiOpen }),
+      shareLabel: this.state.shared ? 'Спасылка скапіяваная' : 'Падзяліцца',
+      share: () => this.setState({ shared: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

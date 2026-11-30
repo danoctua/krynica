@@ -1,0 +1,301 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Excerpt of GrammarDB RELEASE-202601 (bnkorpus.info), CC BY-SA 4.0. Test fixture. -->
+<Wordlist>
+    <Paradigm pdgId="1033769" lemma="ро+вар" tag="NCIINM1">
+        <Variant id="a" lemma="ро+вар" slouniki="piskunou2012:166971" pravapis="A1957,A2008" prystauki="">
+            <Form tag="NS" slouniki="nazounik2008,sbm2012,tsbm1984,krapivabr2012">ро+вар</Form>
+            <Form tag="GS" slouniki="nazounik2008,sbm2012">ро+вара</Form>
+            <Form tag="DS" slouniki="nazounik2008">ро+вару</Form>
+            <Form tag="AS" slouniki="nazounik2008">ро+вар</Form>
+            <Form tag="IS" slouniki="nazounik2008">ро+варам</Form>
+            <Form tag="LS" slouniki="nazounik2008,sbm2012">ро+вары</Form>
+            <Form tag="NP" slouniki="nazounik2008,sbm2012">ро+вары</Form>
+            <Form tag="GP" slouniki="nazounik2008,sbm2012">ро+вараў</Form>
+            <Form tag="DP" slouniki="nazounik2008">ро+варам</Form>
+            <Form tag="AP" slouniki="nazounik2008,sbm2012">ро+вары</Form>
+            <Form tag="IP" slouniki="nazounik2008">ро+варамі</Form>
+            <Form tag="LP" slouniki="nazounik2008">ро+варах</Form>
+        </Variant>
+    </Paradigm>
+    <Paradigm pdgId="1034563" lemma="сне+г" tag="NCIINM1">
+        <Variant id="a" lemma="сне+г" slouniki="piskunou2012:179041" pravapis="A1957,A2008" prystauki="">
+            <Form tag="NS" slouniki="nazounik2008,sbm2012,tsblm1996,tsbm1984,krapivabr2012">сне+г</Form>
+            <Form tag="GS" slouniki="nazounik2008,sbm2012">сне+гу</Form>
+            <Form tag="DS" slouniki="nazounik2008,sbm2012">сне+гу</Form>
+            <Form tag="AS" slouniki="nazounik2008">сне+г</Form>
+            <Form tag="IS" slouniki="nazounik2008">сне+гам</Form>
+            <Form tag="LS" slouniki="nazounik2008,sbm2012">сне+зе</Form>
+            <Form tag="NP" slouniki="nazounik2008">снягі+</Form>
+            <Form tag="GP" slouniki="nazounik2008">сняго+ў</Form>
+            <Form tag="DP" slouniki="nazounik2008">сняга+м</Form>
+            <Form tag="AP" slouniki="nazounik2008">снягі+</Form>
+            <Form tag="IP" slouniki="nazounik2008">сняга+мі</Form>
+            <Form tag="LP" slouniki="nazounik2008">сняга+х</Form>
+        </Variant>
+    </Paradigm>
+    <Paradigm pdgId="1021674" lemma="плане+та" tag="NCIINF2">
+        <Variant id="a" lemma="плане+та" slouniki="piskunou2012:145207" pravapis="A1957,A2008" prystauki="">
+            <Form tag="NS" slouniki="nazounik2008,sbm2012,tsblm1996,tsbm1984,krapivabr2012">плане+та</Form>
+            <Form tag="GS" slouniki="nazounik2008">плане+ты</Form>
+            <Form tag="DS" slouniki="nazounik2008,sbm2012">плане+це</Form>
+            <Form tag="AS" slouniki="nazounik2008">плане+ту</Form>
+            <Form tag="IS" slouniki="nazounik2008">плане+тай</Form>
+            <Form tag="IS" slouniki="nazounik2008">плане+таю</Form>
+            <Form tag="LS" slouniki="nazounik2008,sbm2012">плане+це</Form>
+            <Form tag="NP" slouniki="nazounik2008">плане+ты</Form>
+            <Form tag="GP" slouniki="nazounik2008,sbm2012">плане+т</Form>
+            <Form tag="DP" slouniki="nazounik2008">плане+там</Form>
+            <Form tag="AP" slouniki="nazounik2008">плане+ты</Form>
+            <Form tag="IP" slouniki="nazounik2008">плане+тамі</Form>
+            <Form tag="LP" slouniki="nazounik2008">плане+тах</Form>
+        </Variant>
+    </Paradigm>
+    <Paradigm pdgId="1041482" lemma="ме+сца" tag="NCIINN1">
+        <Variant id="a" lemma="ме+сца" slouniki="piskunou2012:98027" pravapis="A1957,A2008">
+            <Form tag="NS" slouniki="nazounik2008,sbm2012,tsblm1996,tsbm1984,krapivabr2012">ме+сца</Form>
+            <Form tag="GS" slouniki="nazounik2008">ме+сца</Form>
+            <Form tag="DS" slouniki="nazounik2008">ме+сцу</Form>
+            <Form tag="AS" slouniki="nazounik2008">ме+сца</Form>
+            <Form tag="IS" slouniki="nazounik2008">ме+сцам</Form>
+            <Form tag="LS" slouniki="nazounik2008,sbm2012">ме+сцы</Form>
+            <Form tag="NP" slouniki="nazounik2008,sbm2012">ме+сцы</Form>
+            <Form tag="GP">ме+сц</Form>
+            <Form tag="GP" slouniki="nazounik2008,sbm2012">ме+сцаў</Form>
+            <Form tag="DP" slouniki="nazounik2008">ме+сцам</Form>
+            <Form tag="AP" slouniki="nazounik2008,sbm2012">ме+сцы</Form>
+            <Form tag="IP" slouniki="nazounik2008">ме+сцамі</Form>
+            <Form tag="LP" slouniki="nazounik2008">ме+сцах</Form>
+        </Variant>
+    </Paradigm>
+    <Paradigm pdgId="1020209" lemma="мясці+на" tag="NCIINF2">
+        <Variant id="a" lemma="мясці+на" slouniki="piskunou2012:102072" pravapis="A1957,A2008" prystauki="">
+            <Form tag="NS" slouniki="nazounik2008,sbm2012,tsblm1996,tsbm1984,krapivabr2012">мясці+на</Form>
+            <Form tag="GS" slouniki="nazounik2008">мясці+ны</Form>
+            <Form tag="DS" slouniki="nazounik2008,sbm2012">мясці+не</Form>
+            <Form tag="AS" slouniki="nazounik2008">мясці+ну</Form>
+            <Form tag="IS" slouniki="nazounik2008">мясці+най</Form>
+            <Form tag="IS" slouniki="nazounik2008">мясці+наю</Form>
+            <Form tag="LS" slouniki="nazounik2008,sbm2012">мясці+не</Form>
+            <Form tag="NP" slouniki="nazounik2008">мясці+ны</Form>
+            <Form tag="GP" slouniki="nazounik2008,sbm2012">мясці+н</Form>
+            <Form tag="DP" slouniki="nazounik2008">мясці+нам</Form>
+            <Form tag="AP" slouniki="nazounik2008">мясці+ны</Form>
+            <Form tag="IP" slouniki="nazounik2008">мясці+намі</Form>
+            <Form tag="LP" slouniki="nazounik2008">мясці+нах</Form>
+        </Variant>
+    </Paradigm>
+    <Paradigm pdgId="1123072" lemma="рабі+ць" tag="VDMN2">
+        <Variant id="a" lemma="рабі+ць" slouniki="piskunou2012:159931" pravapis="A1957,A2008" prystauki="">
+            <Form tag="0" slouniki="dzsl2007,sbm2012,tsblm1996,tsbm1984,krapivabr2012">рабі+ць</Form>
+            <Form tag="R1S" slouniki="dzsl2007,sbm2012">раблю+</Form>
+            <Form tag="R2S" slouniki="dzsl2007,sbm2012">ро+біш</Form>
+            <Form tag="R3S" slouniki="dzsl2007,sbm2012">ро+біць</Form>
+            <Form tag="R1P" slouniki="dzsl2007,sbm2012">ро+бім</Form>
+            <Form tag="R2P" slouniki="dzsl2007,sbm2012">ро+біце</Form>
+            <Form tag="R3P" slouniki="dzsl2007,sbm2012">ро+бяць</Form>
+            <Form tag="PMS" slouniki="dzsl2007">рабі+ў</Form>
+            <Form tag="PFS" slouniki="dzsl2007">рабі+ла</Form>
+            <Form tag="PNS" slouniki="dzsl2007">рабі+ла</Form>
+            <Form tag="PXP" slouniki="dzsl2007">рабі+лі</Form>
+            <Form tag="I2S" slouniki="dzsl2007">рабі+</Form>
+            <Form tag="I2P" slouniki="dzsl2007">рабі+це</Form>
+            <Form tag="RG" slouniki="dzsl2007">ро+бячы</Form>
+        </Variant>
+    </Paradigm>
+    <Paradigm pdgId="1023404" lemma="сям'я+" tag="NCIINF2">
+        <Variant id="a" lemma="сям'я+" slouniki="piskunou2012:187311" pravapis="A1957,A2008" rules="exFormsCountGP" prystauki="">
+            <Form tag="NS" slouniki="nazounik2008,sbm2012,tsblm1996,tsbm1984,krapivabr2012">сям'я+</Form>
+            <Form tag="GS" slouniki="nazounik2008,sbm2012">сям'і+</Form>
+            <Form tag="DS" slouniki="nazounik2008,sbm2012">сям'і+</Form>
+            <Form tag="AS" slouniki="nazounik2008">сям'ю+</Form>
+            <Form tag="IS" slouniki="nazounik2008">сям'ёй</Form>
+            <Form tag="IS" slouniki="nazounik2008">сям'ёю</Form>
+            <Form tag="LS" slouniki="nazounik2008,sbm2012">сям'і+</Form>
+            <Form tag="NP" slouniki="nazounik2008">се+м'і</Form>
+            <Form tag="NP" type="numeral" slouniki="nazounik2008,sbm2012">сям'і+</Form>
+            <Form tag="GP" slouniki="nazounik2008">се+м'яў</Form>
+            <Form tag="GP" slouniki="nazounik2008">сяме+й</Form>
+            <Form tag="DP" slouniki="nazounik2008">се+м'ям</Form>
+            <Form tag="AP" slouniki="nazounik2008">се+м'і</Form>
+            <Form tag="AP" type="numeral" slouniki="nazounik2008,sbm2012">сям'і+</Form>
+            <Form tag="IP" slouniki="nazounik2008">се+м'ямі</Form>
+            <Form tag="LP" slouniki="nazounik2008">се+м'ях</Form>
+        </Variant>
+    </Paradigm>
+    <Paradigm pdgId="1015404" lemma="ё+лка" tag="NCIINF2">
+        <Variant id="a" lemma="ё+лка" slouniki="piskunou2012:57512" pravapis="A1957,A2008">
+            <Form tag="NS" slouniki="nazounik2008,tsblm1996,tsbm1984,sbm2012">ё+лка</Form>
+            <Form tag="GS" slouniki="nazounik2008">ё+лкі</Form>
+            <Form tag="DS" slouniki="nazounik2008">ё+лцы</Form>
+            <Form tag="AS" slouniki="nazounik2008">ё+лку</Form>
+            <Form tag="IS" slouniki="nazounik2008">ё+лкай</Form>
+            <Form tag="IS" slouniki="nazounik2008">ё+лкаю</Form>
+            <Form tag="LS" slouniki="nazounik2008">ё+лцы</Form>
+            <Form tag="NP" slouniki="nazounik2008,tsblm1996,tsbm1984,sbm2012">ё+лкі</Form>
+            <Form tag="GP" slouniki="nazounik2008">ё+лак</Form>
+            <Form tag="DP" slouniki="nazounik2008">ё+лкам</Form>
+            <Form tag="AP" slouniki="nazounik2008">ё+лкі</Form>
+            <Form tag="IP" slouniki="nazounik2008">ё+лкамі</Form>
+            <Form tag="LP" slouniki="nazounik2008">ё+лках</Form>
+        </Variant>
+    </Paradigm>
+    <Paradigm pdgId="1044781" lemma="ё+лка" tag="RA" todo="націск о/ё рукамі">
+        <Variant id="a" lemma="ё+лка" slouniki="piskunou2012:57513" pravapis="A2008">
+            <Form tag="P" slouniki="tsblm1996,tsbm1984,sbm2012" pravapis="A1957,A2008">ё+лка</Form>
+            <Form tag="C">ялчэй</Form>
+        </Variant>
+    </Paradigm>
+    <Paradigm pdgId="1015419" lemma="аўдыясістэ+ма" tag="NCIINF2" regulation="add">
+        <Variant id="a" lemma="аўдыясістэ+ма" slouniki="piskunou2012:18739" pravapis="A2008" prystauki="аўдыя|">
+            <Form tag="NS">аўдыясістэ+ма</Form>
+            <Form tag="GS">аўдыясістэ+мы</Form>
+            <Form tag="DS">аўдыясістэ+ме</Form>
+            <Form tag="AS">аўдыясістэ+му</Form>
+            <Form tag="IS">аўдыясістэ+май</Form>
+            <Form tag="IS">аўдыясістэ+маю</Form>
+            <Form tag="LS">аўдыясістэ+ме</Form>
+            <Form tag="NP">аўдыясістэ+мы</Form>
+            <Form tag="GP">аўдыясістэ+м</Form>
+            <Form tag="DP">аўдыясістэ+мам</Form>
+            <Form tag="AP">аўдыясістэ+мы</Form>
+            <Form tag="IP">аўдыясістэ+мамі</Form>
+            <Form tag="LP">аўдыясістэ+мах</Form>
+        </Variant>
+        <Variant id="b" lemma="аўдыёсістэ+ма" pravapis="A1957" prystauki="аўдыё|">
+            <Form tag="NS" slouniki="nazounik2008">аўдыёсістэ+ма</Form>
+            <Form tag="GS" slouniki="nazounik2008">аўдыёсістэ+мы</Form>
+            <Form tag="DS" slouniki="nazounik2008">аўдыёсістэ+ме</Form>
+            <Form tag="AS" slouniki="nazounik2008">аўдыёсістэ+му</Form>
+            <Form tag="IS" slouniki="nazounik2008">аўдыёсістэ+май</Form>
+            <Form tag="IS" slouniki="nazounik2008">аўдыёсістэ+маю</Form>
+            <Form tag="LS" slouniki="nazounik2008">аўдыёсістэ+ме</Form>
+            <Form tag="NP">аўдыёсістэмы</Form>
+            <Form tag="GP">аўдыёсістэм</Form>
+            <Form tag="DP">аўдыёсістэмам</Form>
+            <Form tag="AP">аўдыёсістэмы</Form>
+            <Form tag="IP">аўдыёсістэмамі</Form>
+            <Form tag="LP">аўдыёсістэмах</Form>
+        </Variant>
+    </Paradigm>
+    <Paradigm pdgId="1028248" lemma="веласіпе+д" tag="NCIINM1">
+        <Variant id="a" lemma="веласіпе+д" slouniki="piskunou2012:31095" pravapis="A1957,A2008">
+            <Form tag="NS" slouniki="nazounik2008,sbm2012,tsblm1996,tsbm1984,krapivabr2012">веласіпе+д</Form>
+            <Form tag="GS" slouniki="nazounik2008,sbm2012">веласіпе+да</Form>
+            <Form tag="DS" slouniki="nazounik2008">веласіпе+ду</Form>
+            <Form tag="AS" slouniki="nazounik2008">веласіпе+д</Form>
+            <Form tag="IS" slouniki="nazounik2008">веласіпе+дам</Form>
+            <Form tag="LS" slouniki="nazounik2008,sbm2012">веласіпе+дзе</Form>
+            <Form tag="NP" slouniki="nazounik2008">веласіпе+ды</Form>
+            <Form tag="GP" slouniki="nazounik2008,sbm2012">веласіпе+даў</Form>
+            <Form tag="DP" slouniki="nazounik2008">веласіпе+дам</Form>
+            <Form tag="AP" slouniki="nazounik2008">веласіпе+ды</Form>
+            <Form tag="IP" slouniki="nazounik2008">веласіпе+дамі</Form>
+            <Form tag="LP" slouniki="nazounik2008">веласіпе+дах</Form>
+        </Variant>
+    </Paradigm>
+    <Paradigm pdgId="1029228" lemma="го+рад" tag="NCIINM1">
+        <Variant id="a" lemma="го+рад" slouniki="piskunou2012:45747" pravapis="A1957,A2008" prystauki="">
+            <Form tag="NS" slouniki="nazounik2008,sbm2012,tsblm1996,tsbm1984,krapivabr2012">го+рад</Form>
+            <Form tag="GS" slouniki="nazounik2008,sbm2012">го+рада</Form>
+            <Form tag="DS" slouniki="nazounik2008">го+раду</Form>
+            <Form tag="AS" slouniki="nazounik2008">го+рад</Form>
+            <Form tag="IS" slouniki="nazounik2008">го+радам</Form>
+            <Form tag="LS" slouniki="nazounik2008,sbm2012">го+радзе</Form>
+            <Form tag="NP" slouniki="nazounik2008">гарады+</Form>
+            <Form tag="GP" slouniki="nazounik2008">гарадо+ў</Form>
+            <Form tag="DP" slouniki="nazounik2008">гарада+м</Form>
+            <Form tag="AP" slouniki="nazounik2008">гарады+</Form>
+            <Form tag="IP" slouniki="nazounik2008">гарада+мі</Form>
+            <Form tag="LP" slouniki="nazounik2008">гарада+х</Form>
+        </Variant>
+    </Paradigm>
+    <Paradigm pdgId="1029632" lemma="до+м" tag="NCIINM1" todo="націск о/ё рукамі" meaning="будынак">
+        <Variant id="a" lemma="до+м" pravapis="A1957, A2008">
+            <Form tag="NS" slouniki="nazounik2008, sbm2012,tsblm1996,tsbm1984,krapivabr2012">до+м</Form>
+            <Form tag="GS" slouniki="nazounik2008, sbm2012">до+ма</Form>
+            <Form tag="DS" slouniki="nazounik2008">до+му</Form>
+            <Form tag="AS" slouniki="nazounik2008">до+м</Form>
+            <Form tag="IS" slouniki="nazounik2008">до+мам</Form>
+            <Form tag="LS" slouniki="nazounik2008, sbm2012">до+ме</Form>
+            <Form tag="NP" slouniki="nazounik2008, sbm2012">дамы+</Form>
+            <Form tag="GP" slouniki="nazounik2008, sbm2012">дамо+ў</Form>
+            <Form tag="DP" slouniki="nazounik2008">дама+м</Form>
+            <Form tag="AP" slouniki="nazounik2008, sbm2012">дамы+</Form>
+            <Form tag="IP" slouniki="nazounik2008">дама+мі</Form>
+            <Form tag="LP" slouniki="nazounik2008">дама+х</Form>
+        </Variant>
+    </Paradigm>
+    <Paradigm pdgId="1172395" lemma="до+м" tag="NCIINM1" meaning="жыллё; сям'я; родныя мясціны">
+        <Variant id="a" lemma="до+м" pravapis="A1957, A2008">
+            <Form tag="NS" slouniki="nazounik2008, sbm2012,tsblm1996,tsbm1984,krapivabr2012">до+м</Form>
+            <Form tag="GS" slouniki="nazounik2008, sbm2012">до+му</Form>
+            <Form tag="DS" slouniki="nazounik2008, sbm2012">до+му</Form>
+            <Form tag="AS" slouniki="nazounik2008">до+м</Form>
+            <Form tag="IS" slouniki="nazounik2008">до+мам</Form>
+            <Form tag="LS" slouniki="nazounik2008, sbm2012">до+ме</Form>
+        </Variant>
+    </Paradigm>
+    <Paradigm pdgId="1015371" lemma="інфарма+цыя" tag="NCIINF2">
+        <Variant id="a" lemma="інфарма+цыя" slouniki="piskunou2012:76210" pravapis="A1957,A2008" prystauki="">
+            <Form tag="NS" slouniki="nazounik2008,sbm2012,tsblm1996,tsbm1984,krapivabr2012">інфарма+цыя</Form>
+            <Form tag="GS" slouniki="nazounik2008,sbm2012">інфарма+цыі</Form>
+            <Form tag="DS" slouniki="nazounik2008,sbm2012">інфарма+цыі</Form>
+            <Form tag="AS" slouniki="nazounik2008">інфарма+цыю</Form>
+            <Form tag="IS" slouniki="nazounik2008">інфарма+цыяй</Form>
+            <Form tag="IS" slouniki="nazounik2008">інфарма+цыяю</Form>
+            <Form tag="LS" slouniki="nazounik2008,sbm2012">інфарма+цыі</Form>
+            <Form tag="NP" slouniki="nazounik2008,sbm2012">інфарма+цыі</Form>
+            <Form tag="GP" slouniki="nazounik2008,sbm2012">інфарма+цый</Form>
+            <Form tag="DP" slouniki="nazounik2008">інфарма+цыям</Form>
+            <Form tag="AP" slouniki="nazounik2008,sbm2012">інфарма+цыі</Form>
+            <Form tag="IP" slouniki="nazounik2008">інфарма+цыямі</Form>
+            <Form tag="LP" slouniki="nazounik2008">інфарма+цыях</Form>
+        </Variant>
+    </Paradigm>
+    <Paradigm pdgId="1133254" lemma="суперме+н" tag="NCAPNM1">
+        <Variant id="a" lemma="суперме+н" slouniki="piskunou2012:185024" pravapis="A2008" prystauki="супер/">
+            <Form tag="NS" slouniki="nazounik2008,sbm2012,tsbm1984,krapivabr2012" pravapis="A1957,A2008">суперме+н</Form>
+            <Form tag="GS" slouniki="nazounik2008,sbm2012" pravapis="A1957,A2008">суперме+на</Form>
+            <Form tag="DS" slouniki="nazounik2008" pravapis="A1957,A2008">суперме+ну</Form>
+            <Form tag="AS" slouniki="nazounik2008,sbm2012" pravapis="A1957,A2008">суперме+на</Form>
+            <Form tag="IS" slouniki="nazounik2008" pravapis="A1957,A2008">суперме+нам</Form>
+            <Form tag="LS" slouniki="nazounik2008,sbm2012" pravapis="A1957,A2008">суперме+не</Form>
+            <Form tag="NP" slouniki="nazounik2008" pravapis="A1957,A2008">суперме+ны</Form>
+            <Form tag="GP" slouniki="nazounik2008,sbm2012" pravapis="A1957,A2008">суперме+наў</Form>
+            <Form tag="DP" slouniki="nazounik2008" pravapis="A1957,A2008">суперме+нам</Form>
+            <Form tag="AP" slouniki="nazounik2008,sbm2012" pravapis="A1957,A2008">суперме+наў</Form>
+            <Form tag="IP" slouniki="nazounik2008" pravapis="A1957,A2008">суперме+намі</Form>
+            <Form tag="LP" slouniki="nazounik2008" pravapis="A1957,A2008">суперме+нах</Form>
+        </Variant>
+        <Variant id="b" lemma="супермэ+н" pravapis="A2008" type="nonstandard" prystauki="">
+            <Form tag="NS" slouniki="tsblm1996" pravapis="A1957">супермэ+н</Form>
+            <Form tag="GS" slouniki="tsblm1996" pravapis="A1957">супермэ+на</Form>
+            <Form tag="DS" pravapis="A1957">супермэ+ну</Form>
+            <Form tag="AS" pravapis="A1957">супермэ+на</Form>
+            <Form tag="IS" pravapis="A1957">супермэ+нам</Form>
+            <Form tag="LS" pravapis="A1957">супермэ+не</Form>
+            <Form tag="NP" slouniki="tsblm1996" pravapis="A1957">супермэ+ны</Form>
+            <Form tag="GP" slouniki="tsblm1996" pravapis="A1957">супермэ+наў</Form>
+            <Form tag="DP" pravapis="A1957">супермэ+нам</Form>
+            <Form tag="AP" pravapis="A1957">супермэ+наў</Form>
+            <Form tag="IP" pravapis="A1957">супермэ+намі</Form>
+            <Form tag="LP" pravapis="A1957">супермэ+нах</Form>
+        </Variant>
+    </Paradigm>
+    <Paradigm pdgId="1028929" lemma="га+нак" tag="NCIINM1">
+        <Variant id="a" lemma="га+нак" slouniki="piskunou2012:41506" pravapis="A1957,A2008" zmienyFanietyki="га:ґа">
+            <Form tag="NS" slouniki="nazounik2008,sbm2012,tsblm1996,tsbm1984,krapivabr2012">га+нак</Form>
+            <Form tag="GS" slouniki="nazounik2008,sbm2012">га+нка</Form>
+            <Form tag="DS" slouniki="nazounik2008,sbm2012">га+нку</Form>
+            <Form tag="AS" slouniki="nazounik2008">га+нак</Form>
+            <Form tag="IS" slouniki="nazounik2008">га+нкам</Form>
+            <Form tag="LS" slouniki="nazounik2008,sbm2012">га+нку</Form>
+            <Form tag="NP" slouniki="nazounik2008">га+нкі</Form>
+            <Form tag="GP" slouniki="nazounik2008,sbm2012">га+нкаў</Form>
+            <Form tag="DP" slouniki="nazounik2008">га+нкам</Form>
+            <Form tag="AP" slouniki="nazounik2008">га+нкі</Form>
+            <Form tag="IP" slouniki="nazounik2008">га+нкамі</Form>
+            <Form tag="LP" slouniki="nazounik2008">га+нках</Form>
+        </Variant>
+    </Paradigm>
+</Wordlist>

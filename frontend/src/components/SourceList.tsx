@@ -1,0 +1,37 @@
+"use client";
+
+import { motion } from "motion/react";
+
+import { t } from "@/lib/strings";
+import type { BeResult, Mode, Standard } from "@/lib/types";
+
+import { item } from "./motion";
+
+export function SourceList({ result, mode }: { result: BeResult; mode: Mode }) {
+  const standards: Standard[] = mode === "all" ? ["official", "classical"] : [mode];
+  // Dictionaries that share a short label (the grammatical ones) are one row.
+  const rows = standards.flatMap((standard) =>
+    result[standard].sources.map((source) => ({ ...source, standard })),
+  );
+  return (
+    <motion.section variants={item} data-testid="sources" className="flex flex-col">
+      <h2 className="mb-1.5 text-sm font-medium text-muted md:mb-2">
+        {t.sources} ({rows.length})
+      </h2>
+      {rows.length === 0 && (
+        <p className="border-t border-line py-3 text-sm text-muted">{t.noSources}</p>
+      )}
+      <ul>
+        {rows.map((row) => (
+          <li key={row.id} className="flex flex-col gap-0.5 border-t border-line py-3 md:py-3.5">
+            <div className="flex justify-between gap-3">
+              <span className="text-base font-medium">{row.short}</span>
+              <span className="text-sm text-muted">{t.tag[row.standard]}</span>
+            </div>
+            <span className="text-sm leading-[1.45] text-muted">{row.title}</span>
+          </li>
+        ))}
+      </ul>
+    </motion.section>
+  );
+}

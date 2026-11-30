@@ -1,0 +1,125 @@
+from lxml import etree
+
+from etl.parsers import grammardb, tarask_wordlist, verbum_dsl, verbum_rbs10
+from etl.rows import Dataset
+
+RBS10 = """<style>.ms-2 {margin-left: 20px}</style>
+
+<p><b class="hw" id="абажур">абажу́р</b> абажу́р, -ра <i><v-abbr>м.</v-abbr></i>;</p>
+<hr/>
+<p><b class="hw" id="вычертить">вы́чертить</b> <i><v-abbr>сов.</v-abbr></i> вы́чарціць, \
+<i><v-abbr>мног.</v-abbr></i> павычэ́рчваць;</p>
+<hr/>
+<p><b class="hw" id="а-I">а</b><sup>I</sup> <i>союз</i></p>
+<p class="ms-2"><b>1.</b> <i>(противительный)</i> а; <i>(но)</i> але; <i>(да)</i> ды;</p>
+<p class="ms-3"><b>на горе́ дом, а под горо́й руче́й</b> на гары́ дом, а пад гаро́й руча́й;</p>
+<p class="ms-2">◊</p>
+<p class="ms-2">а то;</p>
+<hr/>
+<p><b class="hw" id="снег">снег</b> снег, <i><v-abbr>род.</v-abbr></i> сне́гу \
+<i><v-abbr>м.</v-abbr></i>;</p>
+<hr/>
+<p><b class="hw" id="Абиссиния">Абисси́ния</b> Абісі́нія, -ніі <i><v-abbr>ж.</v-abbr></i>; \
+<i><v-abbr>см.</v-abbr></i> <a href="#Эфиопия"><b>Эфио́пия</b></a>.</p>
+"""
+
+
+def test_rbs10_equivalents_skip_examples_forms_and_references():
+    articles = dict(verbum_rbs10.parse_text(RBS10))
+    assert articles["абажу́р"] == ["абажур"]
+    assert articles["вы́чертить"] == ["вычарціць", "павычэрчваць"]
+    assert articles["а"] == ["а", "але", "ды"]
+    assert articles["снег"] == ["снег"]
+    assert articles["Абисси́ния"] == ["Абісінія"]
+
+
+DSL = """#NAME\t"test"
+
+а
+\t[m1][b][c darkblue]а[/c][/b]
+\t[m2][b]1.[/b] [i][p]противит.[/p][/i] а, но;
+\t[m3][ex]ён пайш[']о[/']ў, а мы застал[']і[/']ся[/ex] — он ушёл, а мы остались;
+ровар
+\t[m1][b][c darkblue]р[']о[/']вар[/c][/b] [i][p]м.[/p][/i] велосип[']е[/']д
+снег
+\t[m1][b][c darkblue]снег[/c][/b] ([i][p]род.[/p][/i] сн[']е[/']гу) [i][p]м.[/p][/i] снег;
+\t[m2]◊ [b][lang id=1049][c steelblue]як с.[/c][/lang][/b] — как снег
+"""
+
+
+def test_dsl_gloss_is_first_sense_without_markup():
+    glosses = dict(verbum_dsl.parse_lines(DSL.splitlines()))
+    assert glosses == {"а": "а, но", "ровар": "велосипед", "снег": "снег"}
+
+
+def test_dsl_gloss_is_cut_to_eighty_characters():
+    line = "\t[m1]" + ", ".join(["слово"] * 30)
+    ((_, gloss),) = verbum_dsl.parse_lines(["а", line])
+    assert 0 < len(gloss) <= 80
+    assert gloss.endswith("слово")
+
+
+PARADIGM = """<Paradigm pdgId="1" lemma="аўдыясістэ+ма" tag="NCIINF2">
+  <Variant id="a" lemma="аўдыясістэ+ма" slouniki="piskunou2012:18739" \
+pravapis="A1957, A2008,A2008">
+    <Form tag="NS" slouniki="sbm2012">аўдыясістэ+ма</Form>
+    <Form tag="NP" pravapis="A1957">аўдыясістэ+мы</Form>
+    <Form tag="GS" type="nonstandard">аўдыясістэ+мі</Form>
+    <Form tag="DS" pravapis="">аўдыясістэ+ме</Form>
+  </Variant>
+  <Variant id="b" lemma="аўдыёсістэ+ма" pravapis="A1957">
+    <Form tag="NS">аўдыёсістэ+ма</Form>
+  </Variant>
+</Paradigm>"""
+
+
+def test_grammardb_inherits_and_splits_orthography():
+    paradigm = grammardb.parse_paradigm(etree.fromstring(PARADIGM))
+    assert paradigm.pos == "noun"
+    first, second = paradigm.variants
+    assert first.pravapis == {"A1957", "A2008"}
+    assert first.slouniki == {"piskunou2012"}
+    assert [f.pravapis for f in first.forms] == [
+        {"A1957", "A2008"},
+        {"A1957"},
+        {"A1957", "A2008"},
+        {"A1957", "A2008"},
+    ]
+    assert second.forms[0].pravapis == {"A1957"}
+
+
+def test_rows_split_variant_spellings_and_mark_legacy():
+    data = Dataset()
+    forms = list(data.add_paradigm(grammardb.parse_paradigm(etree.fromstring(PARADIGM))))
+    current, legacy = data.lemmas
+    assert current.in_official and not current.official_legacy
+    assert legacy.official_legacy and not legacy.in_official
+    standards = {(f[0], f[2]) for f in forms}
+    assert ("аўдыясістэма", "official") in standards
+    assert ("аўдыясістэмы", "nonstandard") in standards  # pre-2008 form
+    assert ("аўдыясістэмі", "nonstandard") in standards
+
+
+def test_blocked_regulation_never_gets_a_tick():
+    xml = PARADIGM.replace('tag="NCIINF2"', 'tag="NCIINF2" regulation="mistake"')
+    data = Dataset()
+    list(data.add_paradigm(grammardb.parse_paradigm(etree.fromstring(xml))))
+    assert not any(r.in_official or r.official_legacy for r in data.lemmas)
+
+
+def test_word_without_orthography_is_marked_so():
+    xml = """<Paradigm pdgId="2" lemma="тэст" tag="R" regulation="add">
+      <Variant id="a" lemma="тэст"><Form tag="P">тэст</Form></Variant></Paradigm>"""
+    data = Dataset()
+    list(data.add_paradigm(grammardb.parse_paradigm(etree.fromstring(xml))))
+    (row,) = data.lemmas
+    assert row.unmarked and not row.in_official
+    assert {"source": "grammardb", "note": "add", "unmarked": True} in row.sources_json()
+
+
+def test_tarask_line():
+    assert tarask_wordlist.parse_line("сьнег, сьнегам, сьнегу\n") == (
+        "сьнег",
+        ["сьнег", "сьнегам", "сьнегу"],
+    )
+    assert tarask_wordlist.parse_line("\n") is None

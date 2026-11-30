@@ -1,0 +1,44 @@
+[project]
+name = "krynica-backend"
+version = "0.1.0"
+description = "Belarusian word verification API and ETL"
+requires-python = ">=3.13"
+dependencies = [
+  "fastapi",
+  "uvicorn[standard]>=0.34",
+  "sqlalchemy[asyncio]>=2.0",
+  "asyncpg",
+  "alembic",
+  "pydantic-settings",
+  "google-genai==3.6.1",
+  "pymorphy3==2.0.6",
+  "pymorphy3-dicts-ru",
+  "lxml",
+  "httpx",
+]
+
+[dependency-groups]
+dev = ["pytest", "pytest-asyncio>=1.0", "ruff"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "session"
+asyncio_default_test_loop_scope = "session"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "ASYNC"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.Query", "fastapi.Depends"]
+
+[tool.ruff.lint.isort]
+known-third-party = ["alembic"]

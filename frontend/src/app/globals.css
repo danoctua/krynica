@@ -1,0 +1,112 @@
+@import "tailwindcss";
+
+/* essentis "wool" palette. Telegram overrides these variables (lib/telegram.tsx). */
+:root {
+  --paper: #1a1714;
+  --raised: #231f1b;
+  --ink: #ece4d7;
+  --muted: #a89c8c;
+  --line: #36302a;
+  --line-strong: #4a4238;
+  --rust: #e08a5c;
+  --rust-hover: #f0a57d;
+  --on-rust: #1a1714;
+  --yes-bg: #7ee0a6;
+  --yes-fg: #072414;
+  --no-bg: #3a1c19;
+  --no-border: #6e2f28;
+  --no-fg: #ff9d8f;
+  --ai-bg: #3b2416;
+  --ai-border: #7a4a2c;
+  --ai-fg: #f0b48c;
+  color-scheme: dark;
+}
+
+:root[data-scheme="light"] {
+  --line: #e3e3e8;
+  --line-strong: #cfcfd6;
+  --yes-bg: #17773f;
+  --yes-fg: #ffffff;
+  --no-bg: #fcebe9;
+  --no-border: #e8aaa2;
+  --no-fg: #9f2318;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-raised: var(--raised);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-rust: var(--rust);
+  --color-rust-hover: var(--rust-hover);
+  --color-on-rust: var(--on-rust);
+  --color-yes-bg: var(--yes-bg);
+  --color-yes-fg: var(--yes-fg);
+  --color-no-bg: var(--no-bg);
+  --color-no-border: var(--no-border);
+  --color-no-fg: var(--no-fg);
+  --color-ai-bg: var(--ai-bg);
+  --color-ai-border: var(--ai-border);
+  --color-ai-fg: var(--ai-fg);
+
+  --font-sans: var(--font-plex), system-ui, sans-serif;
+  --font-serif: var(--font-alegreya), Georgia, serif;
+
+  /* Three sizes below the headings; nothing under 14px. */
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.25rem;
+
+  --radius-control: 6px;
+  --radius-card: 10px;
+}
+
+/* In the base layer, so utilities such as outline-none can override. */
+@layer base {
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--rust);
+    outline-offset: 3px;
+  }
+
+  button {
+    cursor: pointer;
+  }
+
+  .skeleton {
+    display: block;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--line) 25%, var(--line-strong) 50%, var(--line) 75%);
+    background-size: 200% 100%;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    a,
+    button {
+      transition:
+        color 150ms ease-out,
+        background-color 150ms ease-out;
+    }
+
+    .skeleton {
+      animation: shimmer 1.4s linear infinite;
+    }
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
