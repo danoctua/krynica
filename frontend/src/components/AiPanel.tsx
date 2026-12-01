@@ -25,6 +25,22 @@ export function useCredits(): Credits | null {
   return query.data ?? null;
 }
 
+export function AiCreditsNote({ cached }: { cached: boolean }) {
+  const credits = useCredits();
+  if (credits?.enabled !== true) return null;
+  const spent = credits.remaining === 0 && !cached;
+  const note = cached
+    ? t.aiFree
+    : spent
+      ? t.aiNoCredits
+      : t.aiCreditsLeft(credits.remaining, credits.limit);
+  return (
+    <p data-testid="ai-credits" className="text-xs text-muted">
+      {note}
+    </p>
+  );
+}
+
 export function AiTrigger({
   onClick,
   cached,
@@ -38,34 +54,17 @@ export function AiTrigger({
   const credits = useCredits();
   const counted = credits?.enabled === true;
   const spent = counted && credits.remaining === 0 && !cached;
-  const note = !counted
-    ? null
-    : cached
-      ? t.aiFree
-      : spent
-        ? t.aiNoCredits
-        : t.aiCreditsLeft(credits.remaining, credits.limit);
   return (
-    <div
-      className={`flex-wrap items-center gap-x-3 gap-y-0.5 self-start ${className ?? ""}`}
-      data-testid="ai-action"
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={spent}
+      data-testid="ai-trigger"
+      className={`inline-flex h-11 items-center justify-center gap-2 rounded-control border border-ai-border bg-ai-bg px-4 text-sm font-medium text-ai-fg hover:brightness-110 disabled:border-line disabled:bg-paper disabled:text-muted disabled:hover:brightness-100 ${className ?? ""}`}
     >
-      <button
-        type="button"
-        onClick={onClick}
-        disabled={spent}
-        data-testid="ai-trigger"
-        className="flex h-12 items-center gap-2 px-0.5 text-base font-medium text-rust hover:text-rust-hover disabled:text-muted disabled:hover:text-muted"
-      >
-        <SparkleIcon />
-        {t.askAi}
-      </button>
-      {note && (
-        <span data-testid="ai-credits" className="text-sm text-muted">
-          {note}
-        </span>
-      )}
-    </div>
+      <SparkleIcon size={16} />
+      {t.askAi}
+    </button>
   );
 }
 
@@ -137,9 +136,9 @@ export function AiPanel({
       initial={reduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
       animate={reduced ? { opacity: 1 } : { opacity: 1, height: "auto" }}
       transition={{ duration: 0.24, ease: EASE }}
-      className="overflow-hidden rounded-card border border-line"
+      className="overflow-hidden rounded-control border border-ai-border/60 bg-paper/60"
     >
-      <div className="flex flex-col gap-3.5 p-[18px] md:p-6">
+      <div className="flex flex-col gap-3.5 p-4 md:p-5">
         <div className="-my-2.5 flex items-center justify-between">
           <h2 className="flex items-center gap-2 text-base font-medium">
             <motion.span

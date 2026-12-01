@@ -17,6 +17,7 @@ export interface SourceRef {
   id: string;
   short: string;
   title: string;
+  url?: string | null;
 }
 
 export interface StandardStatus {
@@ -40,6 +41,7 @@ export interface BeResult {
   classical: StandardStatus;
   bridge: Bridge | null;
   gloss: { ru: string; source: string } | null;
+  definition?: { text: string; source: string } | null;
   note: string | null;
   forms: { form: string; standard: "official" | "classical" | "nonstandard" }[];
 }
@@ -66,6 +68,19 @@ export interface CheckResponse {
   ru: RuResult | null;
   suggestions: Suggestion[];
   ai_cached: { likely_origin: Origin; suggestion: string | null } | null;
+}
+
+export interface AutocompleteItem {
+  key: string;
+  lemma: string;
+  lang: "be" | "ru";
+  official: boolean;
+  classical: boolean;
+}
+
+export interface AutocompleteResponse {
+  query: string;
+  items: AutocompleteItem[];
 }
 
 export interface Alternative {

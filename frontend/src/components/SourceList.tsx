@@ -23,12 +23,34 @@ export function SourceList({ result, mode }: { result: BeResult; mode: Mode }) {
       )}
       <ul>
         {rows.map((row) => (
-          <li key={row.id} className="flex flex-col gap-0.5 border-t border-line py-3 md:py-3.5">
-            <div className="flex justify-between gap-3">
-              <span className="text-base font-medium">{row.short}</span>
-              <span className="text-sm text-muted">{t.tag[row.standard]}</span>
-            </div>
-            <span className="text-sm leading-[1.45] text-muted">{row.title}</span>
+          <li key={row.id} className="border-t border-line">
+            {row.url ? (
+              <a
+                href={row.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="group flex flex-col gap-0.5 py-3 md:py-3.5"
+              >
+                <div className="flex justify-between gap-3">
+                  <span className="text-base font-medium group-hover:text-rust">
+                    {row.short}{" "}
+                    <span className="text-xs text-muted group-hover:text-rust" aria-hidden="true">
+                      ↗
+                    </span>
+                  </span>
+                  <span className="text-sm text-muted">{t.tag[row.standard]}</span>
+                </div>
+                <span className="text-sm leading-[1.45] text-muted">{row.title}</span>
+              </a>
+            ) : (
+              <div className="flex flex-col gap-0.5 py-3 md:py-3.5">
+                <div className="flex justify-between gap-3">
+                  <span className="text-base font-medium">{row.short}</span>
+                  <span className="text-sm text-muted">{t.tag[row.standard]}</span>
+                </div>
+                <span className="text-sm leading-[1.45] text-muted">{row.title}</span>
+              </div>
+            )}
           </li>
         ))}
       </ul>

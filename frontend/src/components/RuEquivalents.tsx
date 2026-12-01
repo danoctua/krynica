@@ -31,7 +31,7 @@ export function RuEquivalents({
       data-testid="ru-card"
       className="flex flex-col gap-[22px] rounded-card bg-raised px-[18px] py-5 md:p-10"
     >
-      <motion.div variants={item} className="flex flex-col gap-1">
+      <motion.div variants={item} className="flex flex-col gap-2.5 md:gap-3">
         <Title
           lang="ru"
           className="font-serif text-[44px] leading-none font-medium tracking-[-0.02em] break-words md:text-[64px]"

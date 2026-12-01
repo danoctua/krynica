@@ -2,10 +2,9 @@
 
 import { useState } from "react";
 
-import { useTelegram } from "@/lib/telegram";
 import type { CheckResponse, Mode } from "@/lib/types";
 
-import { AiPanel, AiTrigger } from "./AiPanel";
+import { AiCreditsNote, AiPanel, AiTrigger } from "./AiPanel";
 import { NotFoundCard } from "./NotFoundCard";
 import { RuEquivalents } from "./RuEquivalents";
 import { ShareButton } from "./ShareButton";
@@ -14,32 +13,47 @@ import { WordCard } from "./WordCard";
 /** Everything shown for one checked word. */
 export function Result({ data, mode }: { data: CheckResponse; mode: Mode }) {
   const [aiOpen, setAiOpen] = useState(false);
-  const open = () => setAiOpen(true);
   const cached = data.ai_cached !== null;
-  // In Telegram phones have nothing to put here: no empty row.
-  const { inTelegram } = useTelegram();
-  // Share sits in the first card. The AI action is beside it on wide screens and
-  // below the card on phones.
+
+  // Lives inside the primary verdict block on both desktop and mobile (above sources on mobile).
   const actions = (
-    <div
-      className={`order-6 flex-col md:flex md:flex-row md:flex-wrap md:items-center md:gap-5 ${
-        inTelegram ? "hidden" : "flex"
-      }`}
-    >
-      <ShareButton word={data.key} />
-      {!aiOpen && <AiTrigger onClick={open} cached={cached} className="hidden md:flex" />}
+    <div className="order-4 flex flex-col gap-3 pt-1" data-testid="ai-action">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <ShareButton word={data.key} />
+        {!aiOpen && <AiTrigger onClick={() => setAiOpen(true)} cached={cached} />}
+      </div>
+      {!aiOpen && <AiCreditsNote cached={cached} />}
+      {aiOpen && (
+        <AiPanel
+          word={data.key}
+          expectCached={cached}
+          onClose={() => setAiOpen(false)}
+        />
+      )}
     </div>
   );
+
   const found = data.be.length > 0 || data.ru !== null;
+  const primaryBe = data.be[0];
+  const extraBe = data.be.slice(1);
+
   return (
     <div className="flex flex-col gap-5">
-      {data.be.map((result, index) => (
+      {primaryBe && (
+        <WordCard
+          key={`${primaryBe.lemma}-${primaryBe.pos}-${primaryBe.key}`}
+          result={primaryBe}
+          mode={mode}
+          primary
+          actions={actions}
+        />
+      )}
+      {extraBe.map((result) => (
         <WordCard
           key={`${result.lemma}-${result.pos}-${result.key}`}
           result={result}
           mode={mode}
-          primary={index === 0}
-          actions={index === 0 ? actions : undefined}
+          primary={false}
         />
       ))}
       {data.ru && (
@@ -52,15 +66,6 @@ export function Result({ data, mode }: { data: CheckResponse; mode: Mode }) {
       )}
       {!found && (
         <NotFoundCard word={data.key} suggestions={data.suggestions} actions={actions} />
-      )}
-      {aiOpen ? (
-        <AiPanel
-          word={data.key}
-          expectCached={cached}
-          onClose={() => setAiOpen(false)}
-        />
-      ) : (
-        <AiTrigger onClick={open} cached={cached} className="flex md:hidden" />
       )}
     </div>
   );

@@ -19,7 +19,6 @@ import { SearchBox } from "./SearchBox";
 import { Skeleton } from "./Skeleton";
 import { OpenWord } from "./WordLink";
 
-const DEBOUNCE = 250;
 const SKELETON_AFTER = 150;
 
 /** True once `active` has lasted for `ms`. */
@@ -59,7 +58,7 @@ export function Search({
   // The path this component last wrote, to tell it apart from back/forward and links.
   const written = useRef(initialKey ? `/w/${initialKey}` : "/");
   const { setShareWord } = useTelegram();
-  // A word the visitor clearly chose (Enter, a link, the page address) counts as looked at at once.
+  // A word the visitor clearly chose (Enter, autocomplete click, link, page address) counts at once.
   const chosen = useRef<string | null>(initialKey || null);
   // A word opened from a link the site offered (home blocks): not counted.
   const uncounted = useRef<string | null>(null);
@@ -75,12 +74,6 @@ export function Search({
     const url = next ? wordPath(next) : "/";
     window.history[history === "push" ? "pushState" : "replaceState"](null, "", url);
   }, []);
-
-  useEffect(() => {
-    if (text === word) return;
-    const timer = setTimeout(() => commit(text, "replace"), DEBOUNCE);
-    return () => clearTimeout(timer);
-  }, [text, word, commit]);
 
   const [seenPath, setSeenPath] = useState(pathname);
   if (pathname !== seenPath) setSeenPath(pathname);
@@ -139,37 +132,24 @@ export function Search({
 
   return (
     <OpenWord.Provider value={openWord}>
-      <div
-        className={
-          home
-            ? "flex w-full max-w-[640px] flex-col gap-8 pt-10 md:mx-auto md:pt-[72px]"
-            : "flex flex-col gap-5 md:gap-6 md:pt-4"
-        }
-      >
-        {home && (
-          <div className="flex flex-col gap-3">
-            <h1 className="text-[40px] leading-[1.05] font-medium tracking-[-0.03em] md:text-[56px]">
-              {t.heroTitle}
-            </h1>
-            <p className="text-base leading-[1.55] text-muted">{t.heroText}</p>
-          </div>
-        )}
-
-        {/* Side by side on wide result pages; the flex sizes would become heights in a column. */}
-        <div
-          className={`flex flex-col gap-2.5 ${
-            home
-              ? ""
-              : "md:flex-row md:flex-wrap md:items-center md:gap-3 md:[&>:first-child]:flex-[999_1_420px] md:[&>:last-child]:flex-[1_1_320px]"
-          }`}
-        >
+      <div className="flex flex-col gap-5 md:gap-6 md:pt-4">
+        {/* Always pinned at the top; side by side on wide screens. */}
+        <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:gap-3 md:[&>:first-child]:flex-[999_1_420px] md:[&>:last-child]:flex-[1_1_320px]">
           <SearchBox
             value={text}
+            mode={mode}
             onChange={setText}
-            onSubmit={() => {
-              chosen.current = normalize(text);
+            onSelect={(selected) => {
+              chosen.current = normalize(selected);
               uncounted.current = null;
-              commit(text, "replace");
+              setText(selected);
+              commit(selected, "push");
+            }}
+            onClear={() => {
+              chosen.current = null;
+              uncounted.current = null;
+              setText("");
+              commit("", "push");
             }}
             busy={loading}
           />
@@ -182,7 +162,17 @@ export function Search({
           </p>
         )}
 
-        {home && (homeSections ?? <HomeSections />)}
+        {home && (
+          <div className="flex flex-col gap-8 pt-4 md:pt-6">
+            <div className="flex max-w-[640px] flex-col gap-3">
+              <h1 className="font-display text-[40px] leading-[1.05] font-medium tracking-[-0.03em] md:text-[56px]">
+                {t.heroTitle}
+              </h1>
+              <p className="text-base leading-[1.55] text-muted">{t.heroText}</p>
+            </div>
+            {homeSections ?? <HomeSections />}
+          </div>
+        )}
 
         {failed && !loading && (
           <div role="alert" className="flex flex-col items-start gap-1">

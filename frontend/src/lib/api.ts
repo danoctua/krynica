@@ -2,6 +2,7 @@ import { getTelegramInitData } from "./telegram";
 import type {
   AdminOverview,
   AiResponse,
+  AutocompleteResponse,
   CheckResponse,
   Credits,
   Mode,
@@ -64,6 +65,14 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
 
 export function checkWord(q: string, mode: Mode, init: RequestInit = {}): Promise<CheckResponse> {
   return request(`/api/check?${new URLSearchParams({ q, mode })}`, init);
+}
+
+export function suggestWords(
+  q: string,
+  mode: Mode,
+  signal?: AbortSignal,
+): Promise<AutocompleteResponse> {
+  return request(`/api/suggest?${new URLSearchParams({ q, mode })}`, { signal });
 }
 
 export function aiAnalyze(q: string, signal?: AbortSignal): Promise<AiResponse> {
