@@ -40,3 +40,19 @@ test("theme colours map onto the palette", () => {
   assert.equal(themeVariables({ bg_color: "#17212b" }).scheme, "dark");
   assert.equal(themeVariables({}).scheme, null);
 });
+
+test("telegram accent colours override rust and AI button tokens", () => {
+  const { variables } = themeVariables({
+    button_color: "#8774e1",
+    accent_text_color: "#a695e7",
+    button_text_color: "#ffffff",
+  });
+  assert.deepEqual(variables, {
+    "--rust": "#8774e1",
+    "--rust-hover": "#8774e1",
+    "--ai-bg": "color-mix(in srgb, #8774e1 16%, transparent)",
+    "--ai-border": "color-mix(in srgb, #8774e1 48%, transparent)",
+    "--ai-fg": "#a695e7",
+    "--on-rust": "#ffffff",
+  });
+});

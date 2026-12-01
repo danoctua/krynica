@@ -5,10 +5,12 @@ const THEME_MAP = {
   secondary_bg_color: "--raised",
   text_color: "--ink",
   hint_color: "--muted",
-  link_color: "--rust",
-  button_color: "--rust-hover",
-  button_text_color: "--on-rust",
 } as const;
+
+function pick(theme: Record<string, string | undefined>, key: string): string | undefined {
+  const camel = key.replace(/_(\w)/g, (_, c: string) => c.toUpperCase());
+  return theme[key] ?? theme[camel];
+}
 
 function isLight(hex: string): boolean {
   const match = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
@@ -25,11 +27,28 @@ export function themeVariables(params: object): {
   const theme = params as Record<string, string | undefined>;
   const variables: Record<string, string> = {};
   for (const [source, target] of Object.entries(THEME_MAP)) {
-    // The SDK reports keys in either snake_case or camelCase.
-    const camel = source.replace(/_(\w)/g, (_, c: string) => c.toUpperCase());
-    const value = theme[source] ?? theme[camel];
+    const value = pick(theme, source);
     if (value) variables[target] = value;
   }
+
+  const buttonColor = pick(theme, "button_color");
+  const accentTextColor = pick(theme, "accent_text_color");
+  const linkColor = pick(theme, "link_color");
+  const buttonTextColor = pick(theme, "button_text_color");
+
+  const accent = buttonColor ?? accentTextColor ?? linkColor;
+  const accentText = accentTextColor ?? linkColor ?? buttonColor;
+  if (accent) {
+    variables["--rust"] = accent;
+    variables["--rust-hover"] = linkColor ?? accent;
+    variables["--ai-bg"] = `color-mix(in srgb, ${accent} 16%, transparent)`;
+    variables["--ai-border"] = `color-mix(in srgb, ${accent} 48%, transparent)`;
+    variables["--ai-fg"] = accentText ?? accent;
+  }
+  if (buttonTextColor) {
+    variables["--on-rust"] = buttonTextColor;
+  }
+
   const background = variables["--paper"];
   return { variables, scheme: background ? (isLight(background) ? "light" : "dark") : null };
 }
