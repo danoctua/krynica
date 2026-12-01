@@ -35,8 +35,11 @@ services:
       - sh
       - -c
       - >-
-        exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2 --no-access-log
-        --proxy-headers --forwarded-allow-ips="$$FORWARDED_ALLOW_IPS"
+        exec uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload --reload-dir /app/app
+        --no-access-log --proxy-headers --forwarded-allow-ips="$$FORWARDED_ALLOW_IPS"
+    volumes:
+      - ./app:/app/app:ro
+      - ./alembic:/app/alembic:ro
     environment:
       <<: *db_env
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:3000}
