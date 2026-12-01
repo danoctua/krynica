@@ -90,4 +90,7 @@ def create_app(settings: Settings | None = None, ai_client: AiClient | None = _D
     return app
 
 
-app = create_app()
+def __getattr__(name: str):
+    if name == "app":
+        return create_app()
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
