@@ -3,19 +3,21 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 
-import { checkWord } from "@/lib/api";
+import { checkWord, sendHit } from "@/lib/api";
+import { hasHit, HIT_AFTER, reportHit } from "@/lib/hits";
 import { normalize, safeDecode, wordPath } from "@/lib/normalize";
 import { t } from "@/lib/strings";
 import { useTelegram } from "@/lib/telegram";
 import type { CheckResponse, Mode } from "@/lib/types";
 
+import { HomeSections } from "./Home";
 import { OrthoToggle } from "./OrthoToggle";
 import { Result } from "./Result";
 import { SearchBox } from "./SearchBox";
 import { Skeleton } from "./Skeleton";
-import { OpenWord, WordLink } from "./WordLink";
+import { OpenWord } from "./WordLink";
 
 const DEBOUNCE = 250;
 const SKELETON_AFTER = 150;
@@ -42,9 +44,12 @@ function wordFromPath(path: string): string {
 export function Search({
   initialKey = "",
   initialData,
+  home: homeSections,
 }: {
   initialKey?: string;
   initialData?: CheckResponse;
+  /** The server-rendered home blocks, when the page opened on the home address. */
+  home?: ReactNode;
 }) {
   const [text, setText] = useState(initialKey);
   const [word, setWord] = useState(initialKey);
@@ -54,6 +59,10 @@ export function Search({
   // The path this component last wrote, to tell it apart from back/forward and links.
   const written = useRef(initialKey ? `/w/${initialKey}` : "/");
   const { setShareWord } = useTelegram();
+  // A word the visitor clearly chose (Enter, a link, the page address) counts as looked at at once.
+  const chosen = useRef<string | null>(initialKey || null);
+  // A word opened from a link the site offered (home blocks): not counted.
+  const uncounted = useRef<string | null>(null);
 
   const commit = useCallback((value: string, history: "push" | "replace") => {
     setWord(value);
@@ -79,12 +88,15 @@ export function Search({
     if (seenPath === written.current) return;
     written.current = seenPath;
     const next = wordFromPath(seenPath);
+    chosen.current = normalize(next);
     setText(next);
     setWord(next);
   }, [seenPath]);
 
   const openWord = useCallback(
-    (next: string) => {
+    (next: string, counted = true) => {
+      chosen.current = counted ? normalize(next) : null;
+      uncounted.current = counted ? null : normalize(next);
       setText(next);
       commit(next, "push");
       window.scrollTo({ top: 0 });
@@ -107,6 +119,18 @@ export function Search({
   const failed = key !== null && query.isError;
   const skeleton = slow && data?.key !== key;
   const home = key === null;
+
+  const shown = data && data.key === key && !query.isPlaceholderData ? data : undefined;
+  useEffect(() => {
+    if (!shown || !hasHit(shown)) return;
+    if (shown.key === uncounted.current) return;
+    uncounted.current = null;
+    const timer = setTimeout(
+      () => reportHit(shown.key, sendHit),
+      chosen.current === shown.key ? 0 : HIT_AFTER,
+    );
+    return () => clearTimeout(timer);
+  }, [shown]);
 
   useEffect(() => {
     setShareWord(key);
@@ -142,7 +166,11 @@ export function Search({
           <SearchBox
             value={text}
             onChange={setText}
-            onSubmit={() => commit(text, "replace")}
+            onSubmit={() => {
+              chosen.current = normalize(text);
+              uncounted.current = null;
+              commit(text, "replace");
+            }}
             busy={loading}
           />
           <OrthoToggle value={mode} onChange={setMode} />
@@ -154,29 +182,7 @@ export function Search({
           </p>
         )}
 
-        {home && (
-          <section className="flex flex-col">
-            <h2 className="mb-1.5 text-sm font-medium text-muted">{t.tryTitle}</h2>
-            <ul className="border-b border-line">
-              {t.examples.map((example) => (
-                <li key={example.word} className="border-t border-line">
-                  <WordLink
-                    word={example.word}
-                    className="group flex min-h-[52px] items-center justify-between gap-3"
-                  >
-                    <span
-                      lang={example.lang}
-                      className="font-serif text-lg font-medium group-hover:text-rust"
-                    >
-                      {example.word}
-                    </span>
-                    <span className="text-sm text-muted">{example.label}</span>
-                  </WordLink>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        {home && (homeSections ?? <HomeSections />)}
 
         {failed && !loading && (
           <div role="alert" className="flex flex-col items-start gap-1">

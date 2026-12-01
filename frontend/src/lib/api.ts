@@ -1,4 +1,4 @@
-import type { AiResponse, CheckResponse, Credits, Mode } from "./types";
+import type { AiResponse, CheckResponse, Credits, Mode, Popular, WordOfDay } from "./types";
 
 function baseUrl(): string {
   const url =
@@ -54,4 +54,21 @@ export function aiAnalyze(q: string, signal?: AbortSignal): Promise<AiResponse> 
 
 export function getCredits(signal?: AbortSignal): Promise<Credits> {
   return request("/api/ai-credits", { signal, cache: "no-store" });
+}
+
+export function getWordOfDay(init: RequestInit = {}): Promise<WordOfDay> {
+  return request("/api/word-of-day", init);
+}
+
+export function getPopular(init: RequestInit = {}): Promise<Popular> {
+  return request("/api/popular", init);
+}
+
+/** Tell the API a word was looked at. Fire and forget: it always answers 204. */
+export function sendHit(q: string): void {
+  fetch(baseUrl() + "/api/hits", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ q }),
+  }).catch(() => {});
 }

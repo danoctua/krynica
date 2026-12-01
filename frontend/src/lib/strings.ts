@@ -16,6 +16,10 @@ export const t = {
   heroText:
     "Праверце беларускае слова ў афіцыйным і клясычным правапісах. Рускае слова пакажа беларускія адпаведнікі.",
   tryTitle: "Паспрабуйце",
+  wordOfDay: "Слова дня",
+  popularTitle: "Папулярнае за тыдзень",
+  inRussianShort: "па-руску",
+  classicalShort: "кл.",
   examples: [
     { word: "роварамі", label: "форма слова", lang: "be" },
     { word: "сьнег", label: "толькі клясычны", lang: "be" },

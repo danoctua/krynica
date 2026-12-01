@@ -22,6 +22,13 @@ class Settings(BaseSettings):
     ai_max_concurrency: int = 4
     ip_hash_secret: str = ""
 
+    # Popular searches: the top N of the last D days, each reported by enough visitors.
+    popular_size: int = 5
+    popular_days: int = 7
+    popular_min_visitors: int = 3
+    # Search reports accepted per visitor per hour; the rest are ignored.
+    hits_per_hour: int = 60
+
     http_cache_enabled: bool = False
     http_cache_ttl: int = 604800
 

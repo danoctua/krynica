@@ -1,6 +1,6 @@
 """Response models (ARCHITECTURE §7). `frontend/src/lib/types.ts` mirrors these."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -130,3 +130,24 @@ class AiResponse(BaseModel):
     alternatives_classical: list[Alternative]
     credits: Credits | None = None
 
+
+class WordOfDay(BaseModel):
+    day: date
+    result: BeResult
+
+
+class PopularWord(BaseModel):
+    lemma: str
+    key: str
+    lang: Literal["be", "ru"]
+    official: bool
+    classical: bool
+
+
+class Popular(BaseModel):
+    days: int
+    words: list[PopularWord]
+
+
+class HitRequest(BaseModel):
+    q: str = Field(max_length=200)

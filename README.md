@@ -129,6 +129,8 @@ fake AI answers, build the frontend, serve it on port 3100 and drive it in Chrom
 | `GEMINI_FAKE`, `GEMINI_FAKE_DELAY_MS` | `false`, `0` | canned answers for local testing |
 | `AI_CREDITS_PER_WEEK` | `10` | uncached AI breakdowns per visitor per week (Monday 00:00 UTC); stored answers are free |
 | `AI_GLOBAL_PER_DAY` | `500` | uncached AI calls in total per UTC day |
+| `POPULAR_SIZE`, `POPULAR_DAYS`, `POPULAR_MIN_VISITORS` | `5`, `7`, `3` | popular searches: top N of the last D days, each from at least this many visitors |
+| `HITS_PER_HOUR` | `60` | search reports accepted per visitor per hour |
 | `IP_HASH_SECRET` | empty | salt for hashed IPs. **Required in production**: without it every IPv4 hash can be reversed by trying all addresses (`openssl rand -hex 32`) |
 | `HTTP_CACHE_ENABLED` | `false` | `Cache-Control` on dictionary answers |
 | `HTTP_CACHE_TTL` | `604800` | seconds |
@@ -149,6 +151,19 @@ fake AI answers, build the frontend, serve it on port 3100 and drive it in Chrom
 | `CACHE_ENABLED` | `false` | 7-day caching of server lookups and preview images |
 | `NEXT_PUBLIC_SITE_URL` | current origin | public address in share links and previews |
 | `NEXT_PUBLIC_TELEGRAM_URL` | empty | adds a «Telegram» header link |
+
+### Home page data
+
+The word of the day is picked by the first request of each UTC day and kept in `word_of_day`;
+popular searches are counted in `search_hits`. Dictionary reloads leave both alone. From
+`backend/`, by hand:
+
+```sh
+# Choose the word for a date (replaces a pick already made for it)
+docker compose exec db psql -U krynica -c "INSERT INTO word_of_day (day, key) VALUES ('2027-03-25', 'воля') ON CONFLICT (day) DO UPDATE SET key = EXCLUDED.key"
+# Keep a word off the popular list (lang: be or ru)
+docker compose exec db psql -U krynica -c "INSERT INTO hidden_words VALUES ('слова', 'be')"
+```
 
 ## Deploy
 

@@ -93,3 +93,21 @@ export interface Credits {
   remaining: number;
   resets_at: string;
 }
+
+export interface WordOfDay {
+  day: string;
+  result: BeResult;
+}
+
+export interface PopularWord {
+  lemma: string;
+  key: string;
+  lang: "be" | "ru";
+  official: boolean;
+  classical: boolean;
+}
+
+export interface Popular {
+  days: number;
+  words: PopularWord[];
+}

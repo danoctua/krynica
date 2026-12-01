@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import logs
-from app.api import ai, check, health
+from app.api import ai, check, health, home
 from app.core.normalize import InvalidWord
 from app.db import make_engine, make_sessionmaker
 from app.services import ratelimit
@@ -89,6 +89,7 @@ def create_app(settings: Settings | None = None, ai_client: AiClient | None = _D
 
     app.include_router(check.router)
     app.include_router(ai.router)
+    app.include_router(home.router)
     app.include_router(health.router)
     return app
 

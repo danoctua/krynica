@@ -50,6 +50,13 @@ async def release_global(session: AsyncSession, now: datetime) -> None:
     await session.execute(_UNBUMP, {"bucket": _global_bucket(now)})
 
 
+async def within_hourly(session: AsyncSession, name: str, ip: str, secret: str, limit: int) -> bool:
+    """Count one event for this visitor this hour; False once over `limit`."""
+    now = datetime.now(UTC)
+    bucket = f"{name}:{ip_hash(ip, secret, now)}:{now:%Y%m%d%H}"
+    return await session.scalar(_BUMP, {"bucket": bucket}) <= limit
+
+
 async def cleanup(session: AsyncSession, now: datetime | None = None) -> None:
     """Drop counters and records no longer needed."""
     now = now or datetime.now(UTC)
