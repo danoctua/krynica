@@ -54,7 +54,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   return {
     title: { absolute: title },
     description,
-    alternates: { canonical: wordPath(key) },
+    alternates: { canonical: wordPath(key, metaMode) },
     openGraph: {
       title,
       description,

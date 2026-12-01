@@ -13,7 +13,7 @@ import { t } from "@/lib/strings";
 import type { CheckResponse, Mode, Origin, Standard } from "@/lib/types";
 
 const SIZE = { width: 1200, height: 630 };
-const CONTENT_WIDTH = 1200 - 144;
+const CONTENT_WIDTH = 1200 - 128;
 const DOMAIN = "krynica.essentis.xyz";
 
 // Origins worth naming on a preview: where a word came from when no dictionary has it.
@@ -77,10 +77,11 @@ function ems(word: string): number {
   return [...word].reduce((sum, letter) => sum + ("жшщмфюы".includes(letter) ? 0.82 : 0.54), 0);
 }
 
-/** The largest size, up to 156px, at which the headword (and its suggestion) fit. */
+/** The largest size, up to 260px, at which the headword (and its suggestion) fit. */
 function wordSize(word: string, suggestion: string | null): number {
-  const beside = suggestion ? 96 + ems(suggestion) * 60 : 0;
-  return Math.max(28, Math.min(156, Math.floor((CONTENT_WIDTH - beside) / ems(word))));
+  const beside = suggestion ? 110 + ems(suggestion) * 84 : 0;
+  const max = suggestion ? 210 : 260;
+  return Math.max(28, Math.min(max, Math.floor((CONTENT_WIDTH - beside) / ems(word))));
 }
 
 function Picture({ word, data, mode }: { word: string; data: CheckResponse | null; mode: Mode }) {
@@ -98,8 +99,9 @@ function Picture({ word, data, mode }: { word: string; data: CheckResponse | nul
       ? data.ai_cached?.suggestion
       : null;
   const shown = word.replaceAll("'", "ʼ");
-  const stacked = Boolean(arrow) && wordSize(shown, arrow ?? null) < 96;
-  const size = wordSize(shown, stacked ? null : (arrow ?? null));
+  const stacked = Boolean(arrow) && wordSize(shown, arrow ?? null) < 120;
+  const size = stacked ? Math.min(180, wordSize(shown, null)) : wordSize(shown, arrow ?? null);
+  const arrowSize = Math.min(92, Math.max(56, Math.round(size * 0.58)));
   const tagSize = named ? 30 : 34;
 
   return (
@@ -111,7 +113,7 @@ function Picture({ word, data, mode }: { word: string; data: CheckResponse | nul
         flexDirection: "column",
         alignItems: "center",
         justifyContent: "space-between",
-        padding: "52px 72px",
+        padding: "44px 64px",
         background: "#1a1714",
         color: "#ece4d7",
         fontFamily: "Plex",
@@ -162,8 +164,8 @@ function Picture({ word, data, mode }: { word: string; data: CheckResponse | nul
         </span>
         {arrow && (
           <div style={{ display: "flex", alignItems: "baseline", gap: 14 }}>
-            <span style={{ fontSize: 40, color: "#a89c8c" }}>→</span>
-            <span style={{ fontFamily: "Alegreya", fontSize: 60, fontWeight: 500 }}>
+            <span style={{ fontSize: Math.round(arrowSize * 0.68), color: "#a89c8c" }}>→</span>
+            <span style={{ fontFamily: "Alegreya", fontSize: arrowSize, fontWeight: 500 }}>
               {arrow.replaceAll("'", "ʼ")}
             </span>
           </div>
