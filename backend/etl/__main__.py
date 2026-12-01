@@ -4,7 +4,7 @@ import argparse
 import asyncio
 import logging
 
-from app.settings import Settings
+from app.settings import DatabaseSettings
 from etl import fetch
 from etl.load import STAGES, load
 
@@ -40,7 +40,7 @@ def main() -> None:
         inputs = fetch.paths()
     else:
         inputs = fetch.fetch_all()
-    asyncio.run(load(Settings().database_url, inputs, sample=args.sample, stages=stages))
+    asyncio.run(load(DatabaseSettings().database_url, inputs, sample=args.sample, stages=stages))
 
 
 if __name__ == "__main__":

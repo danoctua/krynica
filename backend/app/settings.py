@@ -4,10 +4,13 @@ from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
-class Settings(BaseSettings):
+class DatabaseSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
 
     database_url: str = Field(min_length=1)
+
+
+class Settings(DatabaseSettings):
     allowed_origins: str = "http://localhost:3000"
 
     gemini_api_key: str = ""

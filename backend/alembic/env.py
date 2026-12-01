@@ -5,7 +5,7 @@ from alembic import context
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.models import Base
-from app.settings import Settings
+from app.settings import DatabaseSettings
 
 config = context.config
 if config.config_file_name and config.attributes.get("configure_logger", True):
@@ -19,7 +19,7 @@ def run_migrations(connection) -> None:
 
 
 async def run_online() -> None:
-    url = config.get_main_option("sqlalchemy.url") or Settings().database_url
+    url = config.get_main_option("sqlalchemy.url") or DatabaseSettings().database_url
     engine = create_async_engine(url)
     async with engine.connect() as connection:
         await connection.run_sync(run_migrations)
