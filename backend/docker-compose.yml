@@ -1,3 +1,4 @@
+# Development: builds from source. Production pulls published images (../deploy/compose.yaml).
 name: krynica
 
 services:
@@ -51,8 +52,7 @@ services:
       IP_HASH_SECRET: ${IP_HASH_SECRET:-}
       HTTP_CACHE_ENABLED: ${HTTP_CACHE_ENABLED:-false}
       HTTP_CACHE_TTL: ${HTTP_CACHE_TTL:-604800}
-      # Trust X-Forwarded-For only from Caddy's fixed address.
-      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-172.30.57.10}
+      FORWARDED_ALLOW_IPS: ${FORWARDED_ALLOW_IPS:-127.0.0.1}
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     healthcheck:
@@ -70,26 +70,6 @@ services:
       migrate: { condition: service_completed_successfully }
     restart: unless-stopped
 
-  caddy:
-    image: caddy:2-alpine
-    profiles: ["prod"]
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    environment:
-      API_DOMAIN: ${API_DOMAIN:-api.krynica.essentis.xyz}
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      - api
-    networks:
-      default:
-        ipv4_address: 172.30.57.10
-    restart: unless-stopped
-
   etl:
     build: { context: ., target: etl }
     profiles: ["etl"]
@@ -101,15 +81,6 @@ services:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
 
-networks:
-  default:
-    ipam:
-      config:
-        - subnet: 172.30.57.0/24
-          ip_range: 172.30.57.128/25
-
 volumes:
   pgdata:
   etl_cache:
-  caddy_data:
-  caddy_config:

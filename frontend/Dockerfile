@@ -1,4 +1,4 @@
-# For local use with the root compose.yaml. Production runs on Vercel.
+# Built locally by the root compose.yaml, and for production by the "Publish images" workflow.
 FROM node:24-bookworm-slim AS build
 WORKDIR /app
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NEXT_TELEMETRY_DISABLED=1

@@ -19,13 +19,13 @@ This document records what the data sources actually contain (checked on 2026-11
 | D7 | **Gemini model: `gemini-3.8-flash`**, set via the env setting `GEMINI_MODEL`. | Your choice (2026-11-30). | Yes: the spec said 2.5-flash. |
 | D10 | **7-day HTTP caching everywhere** (API `Cache-Control`, `/w/[word]` data fetches, OG images), **switched off during development** by one flag per side: `HTTP_CACHE_ENABLED` on the backend and `CACHE_ENABLED` on the frontend, both default `false`. When off, everything is `no-store`. | Your choice (2026-11-30). | Spec had 7 days for OG only. |
 | D8 | **AI alternatives are verified against the DB** before display, and each one carries `verified: true/false`. Unverified suggestions are shown greyed with "няма ў слоўніках". | Keeps the "fact aggregator, not a judge" promise even inside the AI panel. | Addition. |
-| D9 | **Hosting:** frontend on Vercel at `krynica.essentis.xyz`; API at `api.krynica.essentis.xyz` (VPS, Docker Compose + Caddy for TLS). | Matches the split in the spec. | Subdomain needs confirming. |
+| D9 | **Hosting** (changed 2026-12-01): web app, API and database on one VPS at `krynica.essentis.xyz`. GitHub Actions builds the images, the server only pulls them; visitors arrive through a Cloudflare Tunnel, and Caddy sends `/api/*` and `/health` to the API. | One address (no CORS), no certificate or open web ports, nothing is built on the server. | The spec had the frontend on Vercel. |
 
 ### Resolved (2026-11-30)
 
 1. **Interface text is in official orthography.** Data labels keep their own spelling: the filter and badge still say «Клясычны».
 2. **Classical source wording:** badge «Клясычны», source line «Клясычны правапіс (слоўнік праверкі правапісу, 2005)».
-3. **API at `api.krynica.essentis.xyz`.**
+3. **API address:** first `api.krynica.essentis.xyz`; since 2026-12-01 the web app's own address, under `/api` (D9).
 4. **AI in link previews:** the OG image shows the origin tag only when an AI result is already cached. Link previews never call Gemini.
 
 All decisions above are accepted. Implementation follows [`PLAN.md`](PLAN.md).
@@ -79,19 +79,17 @@ Attribution for all sources appears on the About page. Our derived dataset is an
 
 ```mermaid
 flowchart LR
-  subgraph Vercel
-    FE["Next.js app<br/>krynica.essentis.xyz"]
-    OG["OG route<br/>next/og"]
-  end
   subgraph VPS["VPS · docker compose"]
-    CADDY["Caddy (TLS)"] --> API["FastAPI<br/>uvicorn × 2"]
+    TUN["cloudflared"] --> CADDY["Caddy"]
+    CADDY -- "/api, /health" --> API["FastAPI<br/>uvicorn × 2"]
+    CADDY -- "everything else" --> FE["Next.js<br/>pages, /og images"]
+    FE -- "SSR, OG" --> API
     API --> PG[("PostgreSQL 16<br/>pg_trgm")]
-    ETL["ETL one-off<br/>uv run python -m etl"] --> PG
+    ETL["ETL one-off<br/>python -m etl"] --> PG
   end
-  USER((Browser / Telegram)) --> FE
-  USER -- "search, AI (client-side)" --> CADDY
-  FE -- "SSR /w/[word]" --> CADDY
-  OG --> CADDY
+  USER((Browser / Telegram)) --> CF["Cloudflare (TLS)"] --> TUN
+  GHA["GitHub Actions"] -- "images" --> GHCR[("ghcr.io")]
+  GHCR -- "pull" --> VPS
   API -- "uncached AI only" --> GEM["Gemini API"]
   SRC["Pinned sources<br/>GrammarDB release · spell-be-tarask · verbum files"] --> ETL
 ```
@@ -300,12 +298,12 @@ Response headers (D10):
 ### Cross-cutting
 
 - **CORS** from `ALLOWED_ORIGINS`.
-- **Client IP** taken from `X-Forwarded-For` only when the request comes from Caddy (uvicorn `--forwarded-allow-ips`).
+- **Client IP** taken from `X-Forwarded-For` only when the request comes from Caddy (uvicorn `--forwarded-allow-ips`); Caddy takes it from `CF-Connecting-IP` only when the request comes from the tunnel.
 - **Logging**: structured JSON logs. Only an IP hash is stored, never the raw IP.
 
 ---
 
-## 8. Frontend (`frontend`, Vercel)
+## 8. Frontend (`frontend`)
 
 - **Next.js App Router** + TypeScript + Tailwind v4, with `@theme` tokens from the essentis palette:
   - `paper #1a1714`, `raised #231f1b`, `ink #ece4d7`, `muted #a89c8c`, `line #36302a`;
@@ -344,15 +342,11 @@ Response headers (D10):
 
 ## 9. Deployment and operations
 
-- **VPS** (any 2 vCPU / 4 GB host, e.g. Hetzner CX22). `docker-compose.yml` runs:
-  - `db` (`postgres:16-alpine`, volume, healthcheck);
-  - `api`;
-  - `caddy`;
-  - `etl` (profile).
+- **Images** (`.github/workflows`): tests on every push; once they pass on `main`, `krynica-api`, `krynica-etl` and `krynica-web` are pushed to GHCR, tagged with the commit. `latest` moves only when all three were built.
+- **VPS** (2 vCPU / 4 GB, amd64). `deploy/compose.yaml` runs `db`, `migrate`, `api`, `web`, `caddy`, `tunnel` and, on demand, `etl`. `make deploy` pulls and restarts; no ports are published.
 - **Dockerfile**: multi-stage `ghcr.io/astral-sh/uv:python3.13-bookworm-slim` → `uv sync --frozen --no-dev` → slim runtime, non-root. The `etl` target adds Node 22 for D4.
-- **Vercel**: set `BACKEND_API_URL` and `NEXT_PUBLIC_API_URL` to `https://api.krynica.essentis.xyz`. Add `krynica` as a CNAME in essentis.xyz DNS.
-- **Backups**: everything except `ai_cache` can be rebuilt by the ETL, so a nightly `pg_dump -t ai_cache` is enough.
-- **Data refresh**: bump pins in `sources.toml` → `docker compose run --rm etl` → the dataset version changes → caches roll over.
+- **Backups**: the ETL rebuilds the dictionary tables; `make backup` dumps what it cannot (AI answers, credits, words of the day, hidden words).
+- **Data refresh**: bump pins in `sources.toml` → publish the images → `make load-data` → the dataset version changes → caches roll over.
 
 ---
 

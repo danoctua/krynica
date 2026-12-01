@@ -21,7 +21,7 @@ def error(status: int, detail: str, body: dict | None = None, **headers: str) ->
 
 
 def client_ip(request: Request) -> str:
-    # Behind Caddy, uvicorn fills this from X-Forwarded-For (see --forwarded-allow-ips).
+    # Behind a proxy, uvicorn fills this from X-Forwarded-For (see --forwarded-allow-ips).
     return request.client.host if request.client else "unknown"
 
 

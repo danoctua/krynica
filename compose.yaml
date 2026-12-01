@@ -1,8 +1,8 @@
 # The whole stack on one machine: `docker compose up -d --build`, run from this folder.
-# The server deploy runs Compose inside backend/ instead and leaves the web app to Vercel.
+# For development. The server runs deploy/compose.yaml with published images instead.
 name: krynica
 
-# Database, migration, API, ETL and proxy. Reads backend/.env.
+# Database, migration, API and ETL. Reads backend/.env.
 include:
   - path: backend/docker-compose.yml
 

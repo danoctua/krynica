@@ -1,4 +1,0 @@
-{$API_DOMAIN:api.krynica.essentis.xyz} {
-	encode zstd gzip
-	reverse_proxy api:8000
-}

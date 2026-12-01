@@ -10,9 +10,10 @@ Telegram Mini App; every word has a shareable `/w/<word>` address with a preview
 
 ```
 compose.yaml  the whole stack on one machine
-frontend/     Next.js 16 (Vercel): search, /w/[word], /og/[key], Telegram
+frontend/     Next.js 16: search, /w/[word], /og/[key], Telegram
 backend/      FastAPI + PostgreSQL 16 (Docker): /api/check, /api/ai-analyze, /health
   etl/        builds the dictionary database from pinned sources
+deploy/       production: Compose with published images, proxy and tunnel
 ```
 
 ## Run with Docker
@@ -134,13 +135,12 @@ fake AI answers, build the frontend, serve it on port 3100 and drive it in Chrom
 | `IP_HASH_SECRET` | empty | salt for hashed IPs. **Required in production**: without it every IPv4 hash can be reversed by trying all addresses (`openssl rand -hex 32`) |
 | `HTTP_CACHE_ENABLED` | `false` | `Cache-Control` on dictionary answers |
 | `HTTP_CACHE_TTL` | `604800` | seconds |
-| `FORWARDED_ALLOW_IPS` | Compose: Caddy's address | proxies trusted for the client IP |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1` | proxies trusted for the client IP; fixed in production |
 | `PROMPT_VERSION` | `v1` | change to discard cached AI answers |
 | `POSTGRES_PASSWORD` | `krynica` | Compose only |
 | `DB_PORT`, `API_PORT` | `5432`, `8000` | Compose only, bound to 127.0.0.1 |
 | `WEB_PORT` | `3000` | root `compose.yaml` only; set it in the shell |
 | `GEMINI_TIMEOUT`, `AI_MAX_CONCURRENCY` | `20`, `4` | seconds per AI call; calls at once per worker |
-| `API_DOMAIN` | `api.krynica.essentis.xyz` | Caddy |
 
 ### Frontend (`frontend/.env.local`)
 
@@ -155,8 +155,8 @@ fake AI answers, build the frontend, serve it on port 3100 and drive it in Chrom
 ### Home page data
 
 The word of the day is picked by the first request of each UTC day and kept in `word_of_day`;
-popular searches are counted in `search_hits`. Dictionary reloads leave both alone. From
-`backend/`, by hand:
+popular searches are counted in `search_hits`. Dictionary reloads leave both alone. By
+hand, locally (on the server, `make psql` opens the same prompt):
 
 ```sh
 # Choose the word for a date (replaces a pick already made for it)
@@ -167,41 +167,74 @@ docker compose exec db psql -U krynica -c "INSERT INTO hidden_words VALUES ('ÑÐ
 
 ## Deploy
 
-Not done automatically. Replace the domains if yours differ. The server runs Compose from
-`backend/`, which has no web service: the frontend lives on Vercel.
+One server runs everything. GitHub Actions builds the images and the server only pulls them:
 
-1. **Server** (2 vCPU, 4 GB, Docker). Open ports 80 and 443. Clone the repository, then
-   create `backend/.env`:
+```
+push to main -> Run tests -> Publish images (ghcr.io) -> on the server: make deploy
+
+visitor -> Cloudflare (HTTPS) -> tunnel -> caddy -> /api/*, /health: api -> db
+                                                 -> everything else: web
+```
+
+The server needs no certificate and no open web ports. The settings are in `deploy/.env`,
+described in [deploy/.env.example](deploy/.env.example).
+
+### Once
+
+1. **GitHub**: push the repository. [Run tests](.github/workflows/tests.yml) runs on every
+   push; when it passes on `main`, [Publish images](.github/workflows/publish-images.yml)
+   pushes `krynica-api`, `krynica-etl` and `krynica-web`. The web image is built for
+   `https://krynica.essentis.xyz`. For another address or a Telegram link, set the repository
+   variables `NEXT_PUBLIC_SITE_URL` and `NEXT_PUBLIC_TELEGRAM_URL` and run Publish images
+   again.
+2. **Server**: Linux, x86-64, 2 vCPU and 4 GB (a dictionary load needs about 1.5 GB free
+   memory, the database about 2 GB of disk while reloading). Install `git`, `make` and Docker
+   Engine 25 or later with the Compose plugin. Only SSH has to be reachable from outside.
+3. **Access** (for a private repository): give the server a read-only deploy key and clone
+   the repository. Log in to the registry with a classic token that has only `read:packages`:
    ```sh
-   POSTGRES_PASSWORD=<random, letters and digits: it goes into a URL>
-   ALLOWED_ORIGINS=https://krynica.essentis.xyz
-   IP_HASH_SECRET=<random>
-   GEMINI_API_KEY=<key>
+   docker login ghcr.io -u <github user>
    ```
-   Set the password before the first start: the database keeps the one it was created with.
-2. **DNS** in `essentis.xyz`: `api.krynica` A record to the server; `krynica` CNAME to
-   `cname.vercel-dns.com` (or the value Vercel shows for the domain).
-3. **Start and load**:
+4. **Cloudflare**: under Zero Trust, create a tunnel and copy its token. Add a public
+   hostname `krynica.essentis.xyz` with the service `http://caddy:80`; Cloudflare creates the
+   DNS record. Turn on *Always Use HTTPS* for the zone, or with a redirect rule for this
+   name only.
+5. **Settings**, in the repository on the server:
    ```sh
-   cd backend
-   docker compose --profile prod up -d --build
-   docker compose --profile etl run --rm --build etl
-   curl https://api.krynica.essentis.xyz/health
+   cp deploy/.env.example deploy/.env && chmod 600 deploy/.env
    ```
-4. **Vercel**: new project with root directory `frontend`. Environment:
-   `BACKEND_API_URL` and `NEXT_PUBLIC_API_URL` = `https://api.krynica.essentis.xyz`,
-   `NEXT_PUBLIC_SITE_URL` = `https://krynica.essentis.xyz`, `CACHE_ENABLED` = `false`.
-   Deploy and add the domain `krynica.essentis.xyz`.
-5. **Telegram**: in @BotFather run `/newbot`, then `/newapp` with the URL
-   `https://krynica.essentis.xyz`. Put the app link in `NEXT_PUBLIC_TELEGRAM_URL` and
-   redeploy.
-6. **Backup**: only the AI cache cannot be rebuilt. Nightly, from `backend/`:
+   Fill in `POSTGRES_PASSWORD` (before the first start: the database keeps it),
+   `IP_HASH_SECRET`, `TUNNEL_TOKEN` and `GEMINI_API_KEY`. If the repository belongs to
+   another GitHub owner than the default, set `IMAGE_REGISTRY`.
+6. **Start and load**:
    ```sh
-   docker compose exec -T db pg_dump -U krynica -t ai_cache krynica | gzip > ai_cache.sql.gz
+   make deploy
+   make load-data
+   curl https://krynica.essentis.xyz/health
    ```
-7. **Turn caching on** once everything looks right: `HTTP_CACHE_ENABLED=true` on the server
-   (`docker compose --profile prod up -d`) and `CACHE_ENABLED=true` in Vercel. With caching
-   on, a new AI result can take up to 7 days to show on an already cached word page.
+7. **Telegram**: in @BotFather run `/newbot`, then `/newapp` with the URL
+   `https://krynica.essentis.xyz`. Put the app link in the `NEXT_PUBLIC_TELEGRAM_URL`
+   repository variable, run Publish images, then `make deploy`.
+
+### Updates
+
+Push to `main`, wait for Publish images to finish, then on the server:
+
+```sh
+make deploy
+```
+
+- **Pin or roll back**: `IMAGE_TAG=<full commit sha> make deploy`. An older image cannot
+  start on a database that a newer one migrated: first undo the migration with the newer
+  image (`docker compose -f deploy/compose.yaml run --rm migrate alembic downgrade
+  <revision>`), which deletes what the newer tables hold.
+- **Dictionaries**: change the pins in `backend/etl/sources.toml`, publish, `make load-data`.
+- **Logs**: `make logs`; each container keeps at most 50 MB.
+- **Backup**: `make backup` writes `backup-<date>.sql.gz` with what a dictionary load cannot
+  rebuild: AI answers, credits, words of the day and hidden words. Copy it off the server.
+- **Caching**: once everything looks right, set `CACHE_ENABLED=true` in `deploy/.env` and
+  run `make deploy`. A new AI result can then take up to 7 days to show on an already cached
+  word page.
 
 ## Data and licences
 

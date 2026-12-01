@@ -126,5 +126,6 @@ Structure the repository cleanly as a monorepo (`/backend`, `/frontend`) and sta
 - **UI draft:** https://claude.ai/artifact/TyHCBKj3hpQioxXkSQBdRH
 - **Gemini model:** `gemini-3.8-flash` (env `GEMINI_MODEL`).
 - **Caching:** 7-day HTTP caching (API, SSR fetches, OG), disabled during development via `HTTP_CACHE_ENABLED` / `CACHE_ENABLED` (default `false`).
-- **Interface orthography:** official. API at `api.krynica.essentis.xyz`.
+- **Interface orthography:** official.
+- **Hosting (2026-12-01, replaces the split in section 2):** web app, API and database on one server, images built by GitHub Actions and pulled from GHCR; API under `https://krynica.essentis.xyz/api`.
 - **Architecture and build plan:** see `ARCHITECTURE.md` (accepted) and `PLAN.md`.

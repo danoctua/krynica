@@ -1,0 +1,27 @@
+# Splits one address between the API and the web app. TLS ends at Cloudflare; only the tunnel
+# reaches this server, over the Compose network.
+{
+	auto_https off
+	admin off
+	servers {
+		# The tunnel container (deploy/compose.yaml). Anyone else's CF-Connecting-IP is ignored.
+		trusted_proxies static 172.30.58.20/32
+		client_ip_headers CF-Connecting-IP
+	}
+}
+
+:80 {
+	encode zstd gzip
+
+	@api path /api/* /health
+	handle @api {
+		reverse_proxy api:8000 {
+			# The weekly AI credits are counted per visitor address.
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

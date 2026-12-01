@@ -129,8 +129,8 @@ The about page lists what is stored and for how long (search records 30 days, cr
 8 weeks, no IP addresses).
 
 **Known limits until accounts exist**: people behind one address (mobile networks, offices,
-dormitories) share one allowance, and a VPN gets a fresh one. If the API is ever put behind a
-Cloudflare proxy, it must read the visitor's address from `CF-Connecting-IP`.
+dormitories) share one allowance, and a VPN gets a fresh one. In production the visitor's address
+comes from Cloudflare's `CF-Connecting-IP` header (`deploy/Caddyfile`).
 
 **Tests**: spending and the weekly reset; cached answers are free; refund on a Gemini failure;
 concurrent requests never go below zero; IPv6 /64 grouping; the daily cap still applies.
