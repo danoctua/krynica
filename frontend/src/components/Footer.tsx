@@ -15,22 +15,18 @@ export function Footer() {
       </div>
     );
   }
+  const year = new Date().getFullYear();
   return (
-    <footer className="flex flex-wrap justify-between gap-x-4 gap-y-2 border-line pt-6 pb-8 text-sm leading-normal text-muted md:border-t">
+    <footer className="flex items-center justify-between gap-4 border-line pt-6 pb-8 text-sm leading-normal text-muted md:border-t">
       <span>
-        {t.footerData} <span className="hidden md:inline">{t.footerScope}</span>
+        <a href="https://essentis.xyz" className="text-rust hover:text-rust-hover">
+          essentis
+        </a>{" "}
+        @ {year}
       </span>
-      <span className="flex items-center gap-4">
-        <Link href="/pra-praekt" className="hover:text-ink">
-          {t.about}
-        </Link>
-        <span>
-          {t.footerProject}{" "}
-          <a href="https://essentis.xyz" className="text-rust hover:text-rust-hover">
-            essentis
-          </a>
-        </span>
-      </span>
+      <Link href="/pra-praekt" className="hover:text-ink">
+        {t.about}
+      </Link>
     </footer>
   );
 }
