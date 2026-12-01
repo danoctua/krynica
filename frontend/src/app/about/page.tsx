@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { SupportSection } from "@/components/SupportSection";
 import { t } from "@/lib/strings";
 
 export const metadata: Metadata = { title: t.about };
@@ -64,6 +65,7 @@ export default function About() {
           гэта вядома. Яна не ацэньвае мову, а збірае факты са слоўнікаў.
         </p>
       </div>
+      <SupportSection />
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-lg font-medium">Як вызначаецца статус</h2>
         <ul className="flex flex-col">
