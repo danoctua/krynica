@@ -23,6 +23,59 @@ function clampExtra(value: string): number {
   return Math.min(10000, Math.max(1, num));
 }
 
+function StatusPill({ enabled }: { enabled: boolean }) {
+  return (
+    <span
+      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+        enabled ? "bg-yes-bg text-yes-fg" : "border border-no-border bg-no-bg text-no-fg"
+      }`}
+    >
+      {enabled ? "active" : "disabled"}
+    </span>
+  );
+}
+
+function DeleteControl({ busy, onConfirm }: { busy: boolean; onConfirm: () => void }) {
+  const [confirming, setConfirming] = useState(false);
+
+  if (confirming) {
+    return (
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => {
+            setConfirming(false);
+            onConfirm();
+          }}
+          className="rounded-lg border border-no-border bg-no-bg px-3 py-1.5 text-xs font-medium text-no-fg hover:brightness-95 disabled:opacity-50"
+        >
+          Confirm delete
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => setConfirming(false)}
+          className="rounded-lg border border-line-strong bg-paper px-2.5 py-1.5 text-xs font-medium text-ink hover:border-rust disabled:opacity-50"
+        >
+          Cancel
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      disabled={busy}
+      onClick={() => setConfirming(true)}
+      className="rounded-lg border border-no-border bg-no-bg px-3 py-1.5 text-xs font-medium text-no-fg hover:brightness-95 disabled:opacity-50"
+    >
+      Delete
+    </button>
+  );
+}
+
 function CodeRow({
   item,
   onToggle,
@@ -40,7 +93,9 @@ function CodeRow({
   const [copied, setCopied] = useState(false);
 
   const shareHref =
-    typeof window !== "undefined" ? `${window.location.origin}/api/ref/${item.code}` : `/api/ref/${item.code}`;
+    typeof window !== "undefined"
+      ? `${window.location.origin}/api/ref/${item.code}`
+      : `/api/ref/${item.code}`;
 
   function copyLink() {
     if (typeof navigator === "undefined" || !navigator.clipboard) return;
@@ -53,73 +108,61 @@ function CodeRow({
   return (
     <li className="flex flex-col gap-3 rounded-xl border border-line bg-raised p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <code className="rounded bg-paper px-2 py-0.5 text-sm font-medium text-ink">
+        <div className="flex flex-wrap items-center gap-2">
+          <code className="rounded border border-line bg-paper px-2 py-0.5 text-sm font-semibold text-ink">
             {item.code}
           </code>
           {item.label && <span className="text-sm text-muted">{item.label}</span>}
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs ${
-              item.enabled ? "bg-paper text-ink" : "bg-paper text-muted line-through"
-            }`}
-          >
-            {item.enabled ? "active" : "disabled"}
-          </span>
+          <StatusPill enabled={item.enabled} />
         </div>
         <span className="text-sm text-muted">
           This week: <strong className="text-ink">{item.used_this_week}</strong> / {item.limit}
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
-        <button
-          type="button"
-          onClick={copyLink}
-          className="rounded-lg border border-line bg-paper px-3 py-1.5 text-xs text-ink hover:border-rust"
-        >
-          {copied ? "Link copied" : `Copy /api/ref/${item.code}`}
-        </button>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-1.5 text-xs text-muted">
-            Extra:
-            <input
-              type="number"
-              min={1}
-              max={10000}
-              value={extra}
-              onChange={(e) => setExtra(e.target.value)}
-              className="w-20 rounded-lg border border-line bg-paper px-2 py-1 text-sm text-ink"
-            />
-          </label>
+      <div className="flex flex-col gap-2.5 border-t border-line pt-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
-            disabled={busy}
-            onClick={() => onSaveExtra(item.code, clampExtra(extra))}
-            className="rounded-lg border border-line bg-paper px-3 py-1 text-xs text-ink hover:border-rust disabled:opacity-50"
+            onClick={copyLink}
+            className="rounded-lg border border-line-strong bg-paper px-3 py-1.5 text-xs font-medium text-ink hover:border-rust"
           >
-            Save
+            {copied ? "Link copied" : `Copy /api/ref/${item.code}`}
           </button>
+
+          <div className="flex items-center gap-2">
+            <label className="flex items-center gap-1.5 text-xs text-muted">
+              Extra:
+              <input
+                type="number"
+                min={1}
+                max={10000}
+                value={extra}
+                onChange={(e) => setExtra(e.target.value)}
+                className="w-20 rounded-lg border border-line-strong bg-paper px-2 py-1 text-sm text-ink"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onSaveExtra(item.code, clampExtra(extra))}
+              className="rounded-lg border border-line-strong bg-paper px-3 py-1.5 text-xs font-medium text-ink hover:border-rust disabled:opacity-50"
+            >
+              Save
+            </button>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-end gap-2">
           <button
             type="button"
             disabled={busy}
             onClick={() => onToggle(item.code, !item.enabled)}
-            className={`rounded-lg border px-3 py-1 text-xs font-medium disabled:opacity-50 ${
-              item.enabled
-                ? "border-rust text-rust hover:bg-paper"
-                : "border-line bg-paper text-ink hover:border-rust"
-            }`}
+            className="rounded-lg border border-line-strong bg-paper px-3 py-1.5 text-xs font-medium text-ink hover:border-rust disabled:opacity-50"
           >
             {item.enabled ? "Disable" : "Enable"}
           </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => onDelete(item.code)}
-            className="rounded-lg border border-line px-2.5 py-1 text-xs text-muted hover:text-ink disabled:opacity-50"
-          >
-            Delete
-          </button>
+          <DeleteControl busy={busy} onConfirm={() => onDelete(item.code)} />
         </div>
       </div>
     </li>
@@ -144,64 +187,52 @@ function GrantRow({
   return (
     <li className="flex flex-col gap-3 rounded-xl border border-line bg-raised p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <code className="rounded bg-paper px-2 py-0.5 text-sm font-medium text-ink">
+        <div className="flex flex-wrap items-center gap-2">
+          <code className="rounded border border-line bg-paper px-2 py-0.5 text-sm font-semibold text-ink">
             tg:{item.telegram_user_id}
           </code>
           {item.label && <span className="text-sm text-muted">{item.label}</span>}
-          <span
-            className={`rounded-full px-2 py-0.5 text-xs ${
-              item.enabled ? "bg-paper text-ink" : "bg-paper text-muted line-through"
-            }`}
-          >
-            {item.enabled ? "active" : "disabled"}
-          </span>
+          <StatusPill enabled={item.enabled} />
         </div>
         <span className="text-sm text-muted">
           This week: <strong className="text-ink">{item.used_this_week}</strong> / {item.limit}
         </span>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2 text-sm">
-        <label className="flex items-center gap-1.5 text-xs text-muted">
-          Extra:
-          <input
-            type="number"
-            min={1}
-            max={10000}
-            value={extra}
-            onChange={(e) => setExtra(e.target.value)}
-            className="w-20 rounded-lg border border-line bg-paper px-2 py-1 text-sm text-ink"
-          />
-        </label>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onSaveExtra(item.telegram_user_id, clampExtra(extra))}
-          className="rounded-lg border border-line bg-paper px-3 py-1 text-xs text-ink hover:border-rust disabled:opacity-50"
-        >
-          Save
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onToggle(item.telegram_user_id, !item.enabled)}
-          className={`rounded-lg border px-3 py-1 text-xs font-medium disabled:opacity-50 ${
-            item.enabled
-              ? "border-rust text-rust hover:bg-paper"
-              : "border-line bg-paper text-ink hover:border-rust"
-          }`}
-        >
-          {item.enabled ? "Disable" : "Enable"}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => onDelete(item.telegram_user_id)}
-          className="rounded-lg border border-line px-2.5 py-1 text-xs text-muted hover:text-ink disabled:opacity-50"
-        >
-          Delete
-        </button>
+      <div className="flex flex-col gap-2.5 border-t border-line pt-3 text-sm">
+        <div className="flex items-center justify-end gap-2">
+          <label className="flex items-center gap-1.5 text-xs text-muted">
+            Extra:
+            <input
+              type="number"
+              min={1}
+              max={10000}
+              value={extra}
+              onChange={(e) => setExtra(e.target.value)}
+              className="w-20 rounded-lg border border-line-strong bg-paper px-2 py-1 text-sm text-ink"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onSaveExtra(item.telegram_user_id, clampExtra(extra))}
+            className="rounded-lg border border-line-strong bg-paper px-3 py-1.5 text-xs font-medium text-ink hover:border-rust disabled:opacity-50"
+          >
+            Save
+          </button>
+        </div>
+
+        <div className="flex items-center justify-end gap-2">
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onToggle(item.telegram_user_id, !item.enabled)}
+            className="rounded-lg border border-line-strong bg-paper px-3 py-1.5 text-xs font-medium text-ink hover:border-rust disabled:opacity-50"
+          >
+            {item.enabled ? "Disable" : "Enable"}
+          </button>
+          <DeleteControl busy={busy} onConfirm={() => onDelete(item.telegram_user_id)} />
+        </div>
       </div>
     </li>
   );
@@ -326,20 +357,22 @@ export default function AdminPage() {
   }
 
   return (
-    <div className="flex max-w-2xl flex-col gap-8 pt-6 md:pt-8">
+    <div className="flex max-w-2xl flex-col gap-6 pt-4 md:gap-8 md:pt-8">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="font-display text-2xl font-medium tracking-[-0.02em] text-ink">
+        <h1 className="font-sans text-2xl font-semibold tracking-[-0.02em] text-ink">
           AI Quotas Admin
         </h1>
-        <Link href="/" className="text-sm text-muted hover:text-ink">
-          ← Back to search
-        </Link>
+        {!inTelegram && (
+          <Link href="/" className="text-sm text-muted hover:text-ink">
+            ← Back to search
+          </Link>
+        )}
       </div>
 
       {overview.isLoading && <p className="text-sm text-muted">Loading…</p>}
 
       {overview.error && (
-        <div className="rounded-xl border border-line bg-raised p-4 text-sm text-ink">
+        <div className="rounded-xl border border-no-border bg-no-bg p-4 text-sm text-no-fg">
           {overview.error instanceof ApiError && overview.error.status === 403
             ? "Access denied. Open this Mini App in Telegram from an allowlisted admin account (ADMIN_TELEGRAM_IDS)."
             : "Failed to load admin overview."}
@@ -348,25 +381,25 @@ export default function AdminPage() {
 
       {overview.data && (
         <>
-          <div className="flex flex-wrap gap-6 rounded-xl border border-line bg-raised p-4 text-sm">
-            <div>
-              <span className="text-muted">Week (UTC): </span>
-              <span className="font-medium text-ink">{overview.data.week}</span>
+          <div className="grid grid-cols-3 gap-3 rounded-xl border border-line bg-raised p-4">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-muted">Week (UTC)</span>
+              <span className="text-sm font-semibold text-ink">{overview.data.week}</span>
             </div>
-            <div>
-              <span className="text-muted">Base weekly limit: </span>
-              <span className="font-medium text-ink">{overview.data.base_limit}</span>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-muted">Base limit</span>
+              <span className="text-sm font-semibold text-ink">{overview.data.base_limit}</span>
             </div>
-            <div>
-              <span className="text-muted">Global today: </span>
-              <span className="font-medium text-ink">
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-muted">Today</span>
+              <span className="text-sm font-semibold text-ink">
                 {overview.data.global_used_today} / {overview.data.global_daily_limit}
               </span>
             </div>
           </div>
 
           {actionError && (
-            <div className="rounded-xl border border-rust bg-raised p-3 text-sm text-rust">
+            <div className="rounded-xl border border-no-border bg-no-bg p-3 text-sm text-no-fg">
               {actionError}
             </div>
           )}
@@ -384,7 +417,7 @@ export default function AdminPage() {
                   placeholder="auto-generate"
                   value={newCode}
                   onChange={(e) => setNewCode(e.target.value)}
-                  className="w-36 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-sm text-ink"
+                  className="w-36 rounded-lg border border-line-strong bg-paper px-2.5 py-1.5 text-sm text-ink"
                 />
               </label>
               <label className="flex flex-1 flex-col gap-1 text-xs text-muted">
@@ -394,7 +427,7 @@ export default function AdminPage() {
                   placeholder="e.g. Friends group"
                   value={newCodeLabel}
                   onChange={(e) => setNewCodeLabel(e.target.value)}
-                  className="min-w-36 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-sm text-ink"
+                  className="min-w-36 rounded-lg border border-line-strong bg-paper px-2.5 py-1.5 text-sm text-ink"
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs text-muted">
@@ -405,13 +438,13 @@ export default function AdminPage() {
                   max={10000}
                   value={newCodeExtra}
                   onChange={(e) => setNewCodeExtra(e.target.value)}
-                  className="w-24 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-sm text-ink"
+                  className="w-24 rounded-lg border border-line-strong bg-paper px-2.5 py-1.5 text-sm text-ink"
                 />
               </label>
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-lg bg-rust px-4 py-1.5 text-sm font-medium text-paper hover:bg-rust-hover disabled:opacity-50"
+                className="rounded-lg bg-rust px-4 py-1.5 text-sm font-medium text-on-rust hover:bg-rust-hover disabled:opacity-50"
               >
                 Create
               </button>
@@ -451,7 +484,7 @@ export default function AdminPage() {
                   placeholder="123456789"
                   value={newTgId}
                   onChange={(e) => setNewTgId(e.target.value)}
-                  className="w-36 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-sm text-ink"
+                  className="w-36 rounded-lg border border-line-strong bg-paper px-2.5 py-1.5 text-sm text-ink"
                 />
               </label>
               <label className="flex flex-1 flex-col gap-1 text-xs text-muted">
@@ -461,7 +494,7 @@ export default function AdminPage() {
                   placeholder="e.g. Me"
                   value={newTgLabel}
                   onChange={(e) => setNewTgLabel(e.target.value)}
-                  className="min-w-36 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-sm text-ink"
+                  className="min-w-36 rounded-lg border border-line-strong bg-paper px-2.5 py-1.5 text-sm text-ink"
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs text-muted">
@@ -472,13 +505,13 @@ export default function AdminPage() {
                   max={10000}
                   value={newTgExtra}
                   onChange={(e) => setNewTgExtra(e.target.value)}
-                  className="w-24 rounded-lg border border-line bg-paper px-2.5 py-1.5 text-sm text-ink"
+                  className="w-24 rounded-lg border border-line-strong bg-paper px-2.5 py-1.5 text-sm text-ink"
                 />
               </label>
               <button
                 type="submit"
                 disabled={busy}
-                className="rounded-lg bg-rust px-4 py-1.5 text-sm font-medium text-paper hover:bg-rust-hover disabled:opacity-50"
+                className="rounded-lg bg-rust px-4 py-1.5 text-sm font-medium text-on-rust hover:bg-rust-hover disabled:opacity-50"
               >
                 Add user
               </button>
