@@ -139,6 +139,51 @@ export interface AdminOverview {
   telegram_grants: TelegramGrant[];
 }
 
+export type TextStatus = "ok" | "wrong_standard" | "russian" | "nonstandard" | "unknown";
+export type EditCategory =
+  | "russianism"
+  | "polonism"
+  | "ukrainianism"
+  | "orthography"
+  | "grammar"
+  | "punctuation"
+  | "typo"
+  | "other";
+
+export interface TextToken {
+  text: string;
+  is_word: boolean;
+  key: string | null;
+  status: TextStatus;
+  note: string | null;
+  suggestions: string[];
+}
+
+export interface TextScanResponse {
+  text: string;
+  standard: Standard;
+  tokens: TextToken[];
+  summary: { total_words: number; ok: number; flagged: number };
+}
+
+export interface DiffSegment {
+  kind: "equal" | "change";
+  original: string;
+  replacement: string;
+  category: EditCategory | null;
+  reason: string | null;
+  verified: boolean | null;
+}
+
+export interface TextAiResponse {
+  original: string;
+  corrected: string;
+  standard: Standard;
+  segments: DiffSegment[];
+  edits_count: number;
+  credits: Credits | null;
+}
+
 export interface WordOfDay {
   day: string;
   result: BeResult;

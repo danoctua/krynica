@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
 
 import { TELEGRAM_URL } from "@/lib/site";
 import { t } from "@/lib/strings";
@@ -12,18 +13,44 @@ import { Mark } from "./icons";
 export function Header() {
   const { inTelegram } = useTelegram();
   const isAdmin = useCredits()?.is_admin === true;
+  const pathname = usePathname();
+  const onWords = pathname === "/" || pathname.startsWith("/w/");
+  const onSkazy = pathname.startsWith("/skazy");
 
-  // Telegram draws its own header; only show the Admin shortcut when the caller is an admin.
+  // Telegram draws its own header; show a compact Sloвы / Skazy switcher (and Admin if allowed).
   if (inTelegram) {
-    if (!isAdmin) return <div className="h-3" />;
     return (
-      <div className="flex items-center justify-end pt-2 text-sm">
-        <Link href="/admin" className="flex min-h-10 items-center text-rust hover:text-rust-hover">
-          Admin
-        </Link>
+      <div className="flex items-center justify-between gap-3 pt-3 pb-1 text-sm">
+        <nav
+          aria-label="Раздзелы"
+          className="inline-flex rounded-control border border-line bg-raised p-0.5"
+        >
+          <Link
+            href="/"
+            className={`rounded-[4px] px-3 py-1 font-medium transition-colors ${
+              onWords ? "bg-paper text-ink" : "text-muted hover:text-ink"
+            }`}
+          >
+            {t.words}
+          </Link>
+          <Link
+            href="/skazy"
+            className={`rounded-[4px] px-3 py-1 font-medium transition-colors ${
+              onSkazy ? "bg-paper text-ink" : "text-muted hover:text-ink"
+            }`}
+          >
+            {t.sentences}
+          </Link>
+        </nav>
+        {isAdmin && (
+          <Link href="/admin" className="flex min-h-9 items-center text-rust hover:text-rust-hover">
+            Admin
+          </Link>
+        )}
       </div>
     );
   }
+
   return (
     <header className="flex h-[76px] items-center justify-between gap-4">
       <Link href="/" className="flex min-h-11 items-center gap-2.5 md:gap-3">
@@ -32,9 +59,22 @@ export function Header() {
           {t.brand}
         </span>
       </Link>
-      <nav className="flex gap-6 text-sm">
-        <Link href="/about" className="flex min-h-11 items-center text-muted hover:text-ink">
-          {t.about}
+      <nav className="flex items-center gap-5 text-sm md:gap-6">
+        <Link
+          href="/"
+          className={`flex min-h-11 items-center font-medium ${
+            onWords ? "text-ink underline decoration-rust decoration-2 underline-offset-8" : "text-muted hover:text-ink"
+          }`}
+        >
+          {t.words}
+        </Link>
+        <Link
+          href="/skazy"
+          className={`flex min-h-11 items-center font-medium ${
+            onSkazy ? "text-ink underline decoration-rust decoration-2 underline-offset-8" : "text-muted hover:text-ink"
+          }`}
+        >
+          {t.sentences}
         </Link>
         {isAdmin && (
           <Link href="/admin" className="flex min-h-11 items-center text-rust hover:text-rust-hover">

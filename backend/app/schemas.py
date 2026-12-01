@@ -138,6 +138,64 @@ class Credits(BaseModel):
     is_admin: bool = False
 
 
+TextStatus = Literal["ok", "wrong_standard", "russian", "nonstandard", "unknown"]
+EditCategory = Literal[
+    "russianism",
+    "polonism",
+    "ukrainianism",
+    "orthography",
+    "grammar",
+    "punctuation",
+    "typo",
+    "other",
+]
+
+
+class TextScanRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=1000)
+    standard: Standard = "official"
+
+
+class TextToken(BaseModel):
+    text: str
+    is_word: bool
+    key: str | None = None
+    status: TextStatus = "ok"
+    note: str | None = None
+    suggestions: list[str] = []
+
+
+class TextScanSummary(BaseModel):
+    total_words: int
+    ok: int
+    flagged: int
+
+
+class TextScanResponse(BaseModel):
+    text: str
+    standard: Standard
+    tokens: list[TextToken]
+    summary: TextScanSummary
+
+
+class DiffSegment(BaseModel):
+    kind: Literal["equal", "change"]
+    original: str
+    replacement: str
+    category: EditCategory | None = None
+    reason: str | None = None
+    verified: bool | None = None
+
+
+class TextAiResponse(BaseModel):
+    original: str
+    corrected: str
+    standard: Standard
+    segments: list[DiffSegment]
+    edits_count: int
+    credits: Credits | None = None
+
+
 class ReferralRedeemRequest(BaseModel):
     code: str = Field(min_length=1, max_length=64)
 

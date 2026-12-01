@@ -5,7 +5,16 @@ from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.core.normalize import normalize
 from app.models import ReferralCode
-from app.schemas import AiRequest, AiResponse, Credits, ReferralRedeemRequest
+from app.schemas import (
+    AiRequest,
+    AiResponse,
+    Credits,
+    ReferralRedeemRequest,
+    TextAiResponse,
+    TextScanRequest,
+    TextScanResponse,
+)
+from app.services import text_check
 from app.services.ai import AiFailed, AiUnavailable
 from app.services.credits import NoCredits
 from app.services.ratelimit import RateLimited, seconds_until
@@ -62,6 +71,41 @@ async def ai_analyze(request: Request, body: AiRequest):
             referral_code=request.cookies.get(REF_COOKIE),
             tg_user=telegram_user_from_request(request),
         )
+    except AiUnavailable:
+        return error(503, "ai_unavailable")
+    except AiFailed:
+        return error(502, "ai_failed")
+    except NoCredits as spent:
+        wait = seconds_until(spent.credits.resets_at, datetime.now(UTC))
+        return error(
+            429,
+            "no_credits",
+            {"credits": spent.credits.model_dump(mode="json")},
+            **{"Retry-After": str(wait)},
+        )
+    except RateLimited as limited:
+        return error(429, "rate_limited", **{"Retry-After": str(limited.retry_after)})
+
+
+@router.post("/api/text-scan", response_model=TextScanResponse)
+async def scan_text_route(request: Request, body: TextScanRequest):
+    async with request.app.state.sessions() as session:
+        result = await text_check.scan_text(session, body.text, body.standard)
+    return JSONResponse(result.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
+
+
+@router.post("/api/ai-check-text", response_model=TextAiResponse)
+async def ai_check_text(request: Request, body: TextScanRequest):
+    try:
+        result = await text_check.check_text_ai(
+            request.app.state.analyzer,
+            body.text,
+            body.standard,
+            client_ip(request),
+            referral_code=request.cookies.get(REF_COOKIE),
+            tg_user=telegram_user_from_request(request),
+        )
+        return JSONResponse(result.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
     except AiUnavailable:
         return error(503, "ai_unavailable")
     except AiFailed:

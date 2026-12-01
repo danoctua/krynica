@@ -8,7 +8,10 @@ import type {
   Mode,
   Popular,
   ReferralCode,
+  Standard,
   TelegramGrant,
+  TextAiResponse,
+  TextScanResponse,
   WordOfDay,
 } from "./types";
 
@@ -161,4 +164,30 @@ export function updateTelegramGrant(
 
 export function deleteTelegramGrant(telegramUserId: number): Promise<void> {
   return request(`/api/admin/telegram/${telegramUserId}`, { method: "DELETE" });
+}
+
+export function scanText(
+  text: string,
+  standard: Standard,
+  signal?: AbortSignal,
+): Promise<TextScanResponse> {
+  return request("/api/text-scan", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, standard }),
+    signal,
+  });
+}
+
+export function aiCheckText(
+  text: string,
+  standard: Standard,
+  signal?: AbortSignal,
+): Promise<TextAiResponse> {
+  return request("/api/ai-check-text", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text, standard }),
+    signal,
+  });
 }

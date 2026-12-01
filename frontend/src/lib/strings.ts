@@ -5,6 +5,8 @@ import type { Confidence, Origin, Status } from "./types";
 export const t = {
   brand: "крыніца",
   siteName: "Крыніца",
+  words: "Словы",
+  sentences: "Сказы",
   about: "Пра праект",
   telegram: "Telegram",
   modes: { all: "Усе", official: "Афіцыйны", classical: "Клясычны" },
@@ -121,4 +123,19 @@ export const t = {
     "Ці ёсць такое слова ў афіцыйным і клясычным правапісах. Беларускія адпаведнікі рускіх слоў.",
   notAWord: "Гэта не падобна на слова",
   toSearch: "Да пошуку",
+  skazyTitle: "Праверка тэксту",
+  skazyLead: "Праверыць тэкст праз слоўнікі і дадаткова выправіць памылкі з ШІ.",
+  skazyPlaceholder: "Устаўце або напішыце беларускі тэкст (да 1000 знакаў)…",
+  skazyScan: "Праверыць",
+  skazyScanning: "Правяраем…",
+  skazyAskAi: "Выправіць з ШІ",
+  skazyCopy: "Скапіяваць",
+  skazyCopied: "Скапіявана",
+  skazyCleanText: "Паказаць праўкі",
+  skazyInlineDiff: "Радковы diff",
+  skazyNoEdits: "Зменаў не спатрэбілася — тэкст выглядае добра.",
+  skazyExamples: [
+    "Прывет! Заўтра ў нас будзе важнае мерапрыяціе ў офісе, таму не апаздайце.",
+    "Дзяўчына на ровары ехала праз парк і глядзела на сьнег.",
+  ],
 };
