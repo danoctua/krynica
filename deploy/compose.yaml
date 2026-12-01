@@ -2,9 +2,9 @@
 # Container Registry; nothing is built here. Run it through the Makefile in the repository root
 # (`make deploy`). Settings come from deploy/.env, see deploy/.env.example.
 #
-# Nothing else is published on the host except port 80: Cloudflare terminates TLS and forwards HTTP to Caddy.
-#   Cloudflare (HTTPS) -> caddy (:80) -> /api/*, /health: api
-#                                     -> everything else: web
+# Only Caddy publishes ports 80 and 443 on the host: Cloudflare Full SSL connects to Caddy over HTTPS.
+#   Cloudflare (HTTPS) -> caddy (:80/:443) -> /api/*, /health: api
+#                                          -> everything else: web
 name: krynica
 
 x-logging: &logging
@@ -107,8 +107,10 @@ services:
     image: caddy:2-alpine
     ports:
       - "80:80"
+      - "443:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
     depends_on:
       api: { condition: service_healthy }
       web: { condition: service_healthy }
@@ -140,3 +142,4 @@ networks:
 volumes:
   pgdata:
   etl_cache:
+  caddy_data:

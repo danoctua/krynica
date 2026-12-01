@@ -19,7 +19,7 @@ This document records what the data sources actually contain (checked on 2026-11
 | D7 | **Gemini model: `gemini-3.8-flash`**, set via the env setting `GEMINI_MODEL`. | Your choice (2026-11-30). | Yes: the spec said 2.5-flash. |
 | D10 | **7-day HTTP caching everywhere** (API `Cache-Control`, `/w/[word]` data fetches, OG images), **switched off during development** by one flag per side: `HTTP_CACHE_ENABLED` on the backend and `CACHE_ENABLED` on the frontend, both default `false`. When off, everything is `no-store`. | Your choice (2026-11-30). | Spec had 7 days for OG only. |
 | D8 | **AI alternatives are verified against the DB** before display, and each one carries `verified: true/false`. Unverified suggestions are shown greyed with "няма ў слоўніках". | Keeps the "fact aggregator, not a judge" promise even inside the AI panel. | Addition. |
-| D9 | **Hosting** (changed 2026-12-01): web app, API and database on one VPS at `krynica.essentis.xyz`. GitHub Actions builds the images, the server only pulls them; proxied Cloudflare DNS terminates TLS and forwards HTTP to Caddy on port 80, which sends `/api/*` and `/health` to the API. | One address (no CORS), no server certificate to manage, nothing is built on the server. | The spec had the frontend on Vercel. |
+| D9 | **Hosting** (changed 2026-12-01): web app, API and database on one VPS at `krynica.essentis.xyz`. GitHub Actions builds the images, the server only pulls them; proxied Cloudflare DNS connects over Full SSL to Caddy on ports 80/443 (`tls internal`), which sends `/api/*` and `/health` to the API. | One address (no CORS), no manual certificate to manage, nothing is built on the server. | The spec had the frontend on Vercel. |
 
 ### Resolved (2026-11-30)
 
@@ -80,7 +80,7 @@ Attribution for all sources appears on the About page. Our derived dataset is an
 ```mermaid
 flowchart LR
   subgraph VPS["VPS · docker compose"]
-    CADDY["Caddy (:80)"]
+    CADDY["Caddy (:80/:443)"]
     CADDY -- "/api, /health" --> API["FastAPI<br/>uvicorn × 2"]
     CADDY -- "everything else" --> FE["Next.js<br/>pages, /og images"]
     FE -- "SSR, OG" --> API
@@ -343,7 +343,7 @@ Response headers (D10):
 ## 9. Deployment and operations
 
 - **Images** (`.github/workflows`): tests on every push; once they pass on `main`, `krynica-api`, `krynica-etl` and `krynica-web` are pushed to GHCR, tagged with the commit. `latest` moves only when all three were built.
-- **VPS** (2 vCPU / 4 GB, amd64). `deploy/compose.yaml` runs `db`, `migrate`, `api`, `web`, `caddy` and, on demand, `etl`. `make deploy` pulls and restarts; only Caddy publishes port 80.
+- **VPS** (2 vCPU / 4 GB, amd64). `deploy/compose.yaml` runs `db`, `migrate`, `api`, `web`, `caddy` and, on demand, `etl`. `make deploy` pulls and restarts; Caddy publishes ports 80 and 443 (`tls internal` for Cloudflare Full SSL).
 - **Dockerfile**: multi-stage `ghcr.io/astral-sh/uv:python3.13-bookworm-slim` → `uv sync --frozen --no-dev` → slim runtime, non-root. The `etl` target adds Node 22 for D4.
 - **Backups**: the ETL rebuilds the dictionary tables; `make backup` dumps what it cannot (AI answers, credits, words of the day, hidden words).
 - **Data refresh**: bump pins in `sources.toml` → publish the images → `make load-data` → the dataset version changes → caches roll over.

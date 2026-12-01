@@ -1,7 +1,7 @@
-# Splits one address between the API and the web app. TLS ends at Cloudflare;
-# Cloudflare connects to Caddy on port 80.
+# Splits one address between the API and the web app. Cloudflare Full SSL connects
+# to Caddy on port 443 using Caddy's internal certificate (`tls internal`).
 {
-	auto_https off
+	auto_https disable_redirects
 	admin off
 	servers {
 		# Cloudflare IPv4/IPv6 ranges. Anyone else's CF-Connecting-IP is ignored.
@@ -10,7 +10,7 @@
 	}
 }
 
-:80 {
+(app) {
 	encode zstd gzip
 
 	@api path /api/* /health
@@ -24,4 +24,13 @@
 	handle {
 		reverse_proxy web:3000
 	}
+}
+
+:80 {
+	import app
+}
+
+https://krynica.essentis.xyz {
+	tls internal
+	import app
 }

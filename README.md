@@ -179,13 +179,13 @@ One server runs everything. GitHub Actions builds the images and the server only
 ```
 push to main -> Run tests -> Publish images (ghcr.io) -> on the server: make deploy
 
-visitor -> Cloudflare (HTTPS) -> caddy (:80) -> /api/*, /health: api -> db
-                                               -> everything else: web
+visitor -> Cloudflare (HTTPS) -> caddy (:80/:443) -> /api/*, /health: api -> db
+                                                    -> everything else: web
 ```
 
-Cloudflare terminates HTTPS (no certificate is needed on the server) and port 80 is exposed
-for Caddy. The settings are in `deploy/.env`, described in
-[deploy/.env.example](deploy/.env.example).
+Caddy serves HTTPS on port 443 with an internal certificate (`tls internal`) for Cloudflare
+Full SSL (no public certificate setup is needed). The settings are in `deploy/.env`,
+described in [deploy/.env.example](deploy/.env.example).
 
 ### Once
 
@@ -197,18 +197,17 @@ for Caddy. The settings are in `deploy/.env`, described in
    again.
 2. **Server**: Linux, x86-64, 2 vCPU and 4 GB (a dictionary load needs about 1.5 GB free
    memory, the database about 2 GB of disk while reloading). Install `git`, `make` and Docker
-   Engine 25 or later with the Compose plugin. SSH and port 80 must be reachable from outside
-   (port 80 can optionally be restricted to Cloudflare IP ranges).
+   Engine 25 or later with the Compose plugin. SSH and ports 80/443 must be reachable from
+   outside (ports 80/443 can optionally be restricted to Cloudflare IP ranges).
 3. **Code**: clone the repository on the server. It and its images are public, so no key or
    registry login is needed:
    ```sh
    git clone https://github.com/danoctua/krynica.git && cd krynica
    ```
 4. **Cloudflare**: create a proxied (orange-cloud) `A` record for `krynica.essentis.xyz`
-   pointing to the server's IP address. Set SSL/TLS encryption mode to **Flexible** (or add
-   a Configuration Rule for `krynica.essentis.xyz` → Flexible so Cloudflare connects to the
-   origin over HTTP port 80). Turn on *Always Use HTTPS* for the zone, or with a redirect
-   rule for this name only.
+   pointing to the server's IP address. Standard Automatic / **Full** SSL mode works out of
+   the box (Caddy answers on port 443 with `tls internal`). Turn on *Always Use HTTPS* for the
+   zone, or with a redirect rule for this name only.
 5. **Settings**, in the repository on the server:
    ```sh
    cp deploy/.env.example deploy/.env && chmod 600 deploy/.env
