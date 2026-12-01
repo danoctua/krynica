@@ -131,7 +131,14 @@ export function Search({
           </div>
         )}
 
-        <div className={`flex flex-col gap-2.5 ${home ? "" : "md:flex-row md:flex-wrap md:items-center md:gap-3"}`}>
+        {/* Side by side on wide result pages; the flex sizes would become heights in a column. */}
+        <div
+          className={`flex flex-col gap-2.5 ${
+            home
+              ? ""
+              : "md:flex-row md:flex-wrap md:items-center md:gap-3 md:[&>:first-child]:flex-[999_1_420px] md:[&>:last-child]:flex-[1_1_320px]"
+          }`}
+        >
           <SearchBox
             value={text}
             onChange={setText}

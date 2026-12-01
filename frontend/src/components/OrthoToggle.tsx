@@ -25,7 +25,7 @@ export function OrthoToggle({ value, onChange }: { value: Mode; onChange: (mode:
       role="radiogroup"
       aria-label={t.orthography}
       onKeyDown={onKeyDown}
-      className="flex rounded-control border border-line p-[3px] md:flex-[1_1_320px]"
+      className="flex rounded-control border border-line p-[3px]"
     >
       {MODES.map((mode, index) => {
         const checked = mode === value;

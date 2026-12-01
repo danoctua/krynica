@@ -34,7 +34,7 @@ export function SearchBox({
         event.preventDefault();
         onSubmit();
       }}
-      className="flex h-14 min-w-0 items-center gap-2.5 rounded-control border border-line-strong bg-raised pr-1 pl-3.5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-rust md:h-[60px] md:flex-[999_1_420px] md:gap-3 md:pl-[18px]"
+      className="flex h-14 min-w-0 items-center gap-2.5 rounded-control border border-line-strong bg-raised pr-1 pl-3.5 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-rust md:h-[60px] md:gap-3 md:pl-[18px]"
     >
       <label htmlFor="q" className="sr-only">
         {t.word}
