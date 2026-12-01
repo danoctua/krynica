@@ -2,9 +2,9 @@
 # Container Registry; nothing is built here. Run it through the Makefile in the repository root
 # (`make deploy`). Settings come from deploy/.env, see deploy/.env.example.
 #
-# Nothing is published on the host: visitors come through a Cloudflare Tunnel.
-#   Cloudflare -> tunnel -> caddy -> /api/*, /health: api
-#                                 -> everything else: web
+# Nothing else is published on the host except port 80: Cloudflare terminates TLS and forwards HTTP to Caddy.
+#   Cloudflare (HTTPS) -> caddy (:80) -> /api/*, /health: api
+#                                     -> everything else: web
 name: krynica
 
 x-logging: &logging
@@ -105,6 +105,8 @@ services:
 
   caddy:
     image: caddy:2-alpine
+    ports:
+      - "80:80"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
     depends_on:
@@ -113,20 +115,6 @@ services:
     networks:
       default:
         ipv4_address: 172.30.58.10
-    restart: unless-stopped
-    logging: *logging
-
-  tunnel:
-    image: cloudflare/cloudflared:2026.11.2
-    command: ["tunnel", "--no-autoupdate", "run"]
-    environment:
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in deploy/.env}
-    depends_on:
-      - caddy
-    networks:
-      default:
-        # Caddy believes the visitor address only from here.
-        ipv4_address: 172.30.58.20
     restart: unless-stopped
     logging: *logging
 

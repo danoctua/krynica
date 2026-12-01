@@ -22,7 +22,7 @@ ps:
 	$(COMPOSE) ps
 
 logs:
-	$(COMPOSE) logs -f --tail 100 api web caddy tunnel
+	$(COMPOSE) logs -f --tail 100 api web caddy
 
 psql:
 	$(COMPOSE) exec db psql -U krynica
