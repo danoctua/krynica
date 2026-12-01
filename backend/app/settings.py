@@ -16,7 +16,8 @@ class Settings(BaseSettings):
     gemini_fake: bool = False
     gemini_fake_delay_ms: int = 0
     prompt_version: str = "v1"
-    ai_rate_per_ip_hour: int = 20
+    # Uncached AI breakdowns per visitor per week (Monday 00:00 UTC). Stored answers are free.
+    ai_credits_per_week: int = 10
     ai_global_per_day: int = 500
     ai_max_concurrency: int = 4
     ip_hash_secret: str = ""

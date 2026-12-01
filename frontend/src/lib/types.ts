@@ -83,4 +83,13 @@ export interface AiResponse {
   confidence: Confidence;
   alternatives_official: Alternative[];
   alternatives_classical: Alternative[];
+  credits: Credits | null;
+}
+
+/** AI breakdowns left this week. `enabled` is false when the server has no Gemini key. */
+export interface Credits {
+  enabled: boolean;
+  limit: number;
+  remaining: number;
+  resets_at: string;
 }

@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import weakref
+from datetime import UTC, datetime
 from typing import Protocol
 
 from pydantic import BaseModel, Field, ValidationError
@@ -12,8 +13,17 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.models import AiCache
-from app.schemas import AiResponse, Alternative, BeResult, Confidence, Origin, RuResult, Suggestion
-from app.services import lookup, ratelimit
+from app.schemas import (
+    AiResponse,
+    Alternative,
+    BeResult,
+    Confidence,
+    Credits,
+    Origin,
+    RuResult,
+    Suggestion,
+)
+from app.services import credits, lookup, ratelimit
 from app.settings import Settings
 
 log = logging.getLogger("krynica.ai")
@@ -181,26 +191,70 @@ class Analyzer:
         # lock then covers other worker processes.
         self._locks: weakref.WeakValueDictionary[str, asyncio.Lock] = weakref.WeakValueDictionary()
         self._slots = asyncio.Semaphore(settings.ai_max_concurrency)
+        self._pending: set[asyncio.Task] = set()
 
     async def _cached(self, session: AsyncSession, key: str) -> AiCache | None:
         return await session.get(
             AiCache, (key, self.settings.effective_prompt_version), populate_existing=True
         )
 
+    def _subject(self, client_ip: str, now: datetime) -> str:
+        return credits.subject_for(client_ip, self.settings.ip_hash_secret, now)
+
+    async def credits_for(self, client_ip: str) -> Credits:
+        now = datetime.now(UTC)
+        async with self.sessions() as session:
+            return await credits.status(
+                session,
+                self._subject(client_ip, now),
+                self.settings.ai_credits_per_week,
+                now,
+                enabled=self.client is not None,
+            )
+
     async def analyze(self, key: str, client_ip: str) -> AiResponse:
+        now = datetime.now(UTC)
+        subject = self._subject(client_ip, now)
+        limit = self.settings.ai_credits_per_week
         async with self.sessions() as session:
             if entry := await self._cached(session, key):
-                return await self._respond(session, entry, cached=True)
+                # Stored answers cost nothing.
+                enabled = self.client is not None
+                balance = await credits.status(session, subject, limit, now, enabled=enabled)
+                return await self._respond(session, entry, cached=True, balance=balance)
         if self.client is None:
             raise AiUnavailable
-        async with self.sessions() as session:
-            await ratelimit.consume(
-                session,
-                client_ip,
-                secret=self.settings.ip_hash_secret,
-                per_ip_hour=self.settings.ai_rate_per_ip_hour,
-                per_day=self.settings.ai_global_per_day,
-            )
+        # Both counters roll back together if either refuses.
+        async with self.sessions() as session, session.begin():
+            balance = await credits.reserve(session, subject, limit, now)
+            await ratelimit.consume_global(session, self.settings.ai_global_per_day, now)
+        try:
+            response, fresh = await self._answer(key, balance)
+        except AiFailed:
+            await self._refund(subject, now, release_global=False)
+            raise
+        except asyncio.CancelledError:
+            # Nothing was stored, so nothing was bought. Shielded: the task is being cancelled.
+            refund = asyncio.ensure_future(self._refund(subject, now, release_global=False))
+            self._pending.add(refund)
+            refund.add_done_callback(self._pending.discard)
+            await asyncio.shield(refund)
+            raise
+        if not fresh:
+            # Another request answered this word while we waited: nothing was spent.
+            await self._refund(subject, now, release_global=True)
+            async with self.sessions() as session:
+                response.credits = await credits.status(session, subject, limit, now)
+        return response
+
+    async def _refund(self, subject: str, now: datetime, *, release_global: bool) -> None:
+        async with self.sessions() as session, session.begin():
+            await credits.refund(session, subject, now)
+            if release_global:
+                await ratelimit.release_global(session, now)
+
+    async def _answer(self, key: str, balance: Credits) -> tuple[AiResponse, bool]:
+        """(response, whether this call asked the model)."""
         lock = self._locks.setdefault(key, asyncio.Lock())
         async with lock, self._slots:
             async with self.sessions() as session, session.begin():
@@ -208,7 +262,7 @@ class Analyzer:
                     select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0)))
                 )
                 if entry := await self._cached(session, key):
-                    return await self._respond(session, entry, cached=True)
+                    return await self._respond(session, entry, cached=True, balance=balance), False
                 _, be, ru, near = await lookup.deterministic(session, key)
                 answer = await self._ask(grounding(key, be, ru, near))
                 await session.execute(
@@ -222,7 +276,7 @@ class Analyzer:
                     .on_conflict_do_nothing()
                 )
                 entry = await self._cached(session, key)
-                return await self._respond(session, entry, cached=False)
+                return await self._respond(session, entry, cached=False, balance=balance), True
 
     async def _ask(self, contents: str) -> StoredAnswer:
         for attempt in (1, 2):
@@ -240,7 +294,9 @@ class Analyzer:
                 log.warning("AI answer did not match the schema (attempt %s)", attempt)
         raise AiFailed
 
-    async def _respond(self, session: AsyncSession, entry: AiCache, *, cached: bool) -> AiResponse:
+    async def _respond(
+        self, session: AsyncSession, entry: AiCache, *, cached: bool, balance: Credits | None
+    ) -> AiResponse:
         answer = StoredAnswer.model_validate(entry.response_json)
 
         async def verified(words: list[str], standard: str) -> list[Alternative]:
@@ -261,4 +317,5 @@ class Analyzer:
             confidence=answer.confidence,
             alternatives_official=await verified(answer.alternatives_official, "official"),
             alternatives_classical=await verified(answer.alternatives_classical, "classical"),
+            credits=balance,
         )

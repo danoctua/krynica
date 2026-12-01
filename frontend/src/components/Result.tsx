@@ -15,6 +15,7 @@ import { WordCard } from "./WordCard";
 export function Result({ data, mode }: { data: CheckResponse; mode: Mode }) {
   const [aiOpen, setAiOpen] = useState(false);
   const open = () => setAiOpen(true);
+  const cached = data.ai_cached !== null;
   // In Telegram phones have nothing to put here: no empty row.
   const { inTelegram } = useTelegram();
   // Share sits in the first card. The AI action is beside it on wide screens and
@@ -26,7 +27,7 @@ export function Result({ data, mode }: { data: CheckResponse; mode: Mode }) {
       }`}
     >
       <ShareButton word={data.key} />
-      {!aiOpen && <AiTrigger onClick={open} className="hidden md:flex" />}
+      {!aiOpen && <AiTrigger onClick={open} cached={cached} className="hidden md:flex" />}
     </div>
   );
   const found = data.be.length > 0 || data.ru !== null;
@@ -55,11 +56,11 @@ export function Result({ data, mode }: { data: CheckResponse; mode: Mode }) {
       {aiOpen ? (
         <AiPanel
           word={data.key}
-          expectCached={data.ai_cached !== null}
+          expectCached={cached}
           onClose={() => setAiOpen(false)}
         />
       ) : (
-        <AiTrigger onClick={open} className="flex md:hidden" />
+        <AiTrigger onClick={open} cached={cached} className="flex md:hidden" />
       )}
     </div>
   );

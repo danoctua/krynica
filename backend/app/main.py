@@ -28,11 +28,15 @@ def create_app(settings: Settings | None = None, ai_client: AiClient | None = _D
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        if not settings.ip_hash_secret:
+            log.warning(
+                "IP_HASH_SECRET is empty: visitor hashes can be reversed; set it in production"
+            )
         try:
             async with sessions() as session:
                 await ratelimit.cleanup(session)
         except Exception as error:  # the API still starts; /health reports the database
-            log.warning("rate-limit cleanup skipped: %s", type(error).__name__)
+            log.warning("cleanup skipped: %s", type(error).__name__)
         yield
         await engine.dispose()
 

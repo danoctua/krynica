@@ -1,6 +1,6 @@
 // The AI journey against the real API with the fake model (6 s per uncached answer).
 // The answer is cached on the server, so only the first project sees the slow path.
-import { API, expect, search, shoot, status, test } from "./helpers";
+import { API, CORS, expect, search, shoot, sql, status, test } from "./helpers";
 
 test("not found, then an AI breakdown that is cached afterwards", async ({ page, request }) => {
   const first = test.info().project.name === "mobile";
@@ -88,17 +88,13 @@ test.describe("AI errors", () => {
   for (const [code, headers, message, retry] of [
     [502, {}, "Не атрымалася атрымаць разбор.", true],
     [503, {}, "Разбор ШІ пакуль недаступны.", true],
-    [429, { "Retry-After": "600" }, "Зашмат запытаў. Паспрабуйце праз 10 хв.", false],
+    [429, { "Retry-After": "600" }, "Сёння разборы ШІ скончыліся для ўсіх. Паспрабуйце заўтра.", false],
   ] as const) {
     test(`status ${code}`, async ({ page }) => {
       await page.route(`${API}/api/ai-analyze`, (route) =>
         route.fulfill({
           status: code,
-          headers: {
-            ...headers,
-            "Access-Control-Allow-Origin": "http://localhost:3100",
-            "Access-Control-Expose-Headers": "Retry-After",
-          },
+          headers: { ...headers, ...CORS },
           json: { detail: "x" },
         }),
       );
@@ -110,4 +106,74 @@ test.describe("AI errors", () => {
       );
     });
   }
+});
+
+test.describe("weekly AI credits", () => {
+  test.use({ allowErrors: [/Failed to load resource/] });
+
+  const resetsAt = "2026-12-07T00:00:00Z";
+
+  test("a new breakdown spends one, a stored one is free", async ({ page }) => {
+    // A word per project, so each one asks the (fake) model.
+    const word = test.info().project.name === "mobile" ? "горад" : "рабіць";
+    await page.goto(`/w/${encodeURIComponent(word)}`);
+    const note = page.getByTestId("ai-credits").locator("visible=true");
+    await expect(note).toHaveText(/^Засталося \d+ з 10 на гэтым тыдні$/);
+    const before = Number((await note.textContent())!.match(/\d+/)![0]);
+    await page.getByRole("button", { name: "Разабраць з ШІ" }).locator("visible=true").click();
+    await expect(page.getByTestId("ai-answer")).toBeVisible({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Схаваць разбор" }).click();
+    await expect(note).toHaveText(`Засталося ${before - 1} з 10 на гэтым тыдні`);
+    // The answer is stored now, so it no longer costs anything.
+    await page.reload();
+    await expect(note).toHaveText("Гатовы разбор, у ліміт не лічыцца");
+  });
+
+  test("with none left, only stored answers open", async ({ page }) => {
+    await page.route(`${API}/api/ai-credits`, (route) =>
+      route.fulfill({
+        headers: CORS,
+        json: { enabled: true, limit: 10, remaining: 0, resets_at: resetsAt },
+      }),
+    );
+    await page.goto(`/w/${encodeURIComponent("сьнег")}`);
+    const button = page.getByRole("button", { name: "Разабраць з ШІ" }).locator("visible=true");
+    await expect(button).toBeDisabled();
+    await expect(page.getByTestId("ai-credits").locator("visible=true")).toHaveText(
+      "Разборы на гэты тыдзень скончыліся. Новыя будуць у панядзелак.",
+    );
+    await shoot(page, "14-no-credits");
+    // «мейсца» has a stored answer from the first test in this file.
+    await page.goto(`/w/${encodeURIComponent("мейсца")}`);
+    await expect(button).toBeEnabled();
+    await button.click();
+    await expect(page.getByTestId("ai-answer")).toHaveAttribute("data-cached", "true");
+  });
+
+  test("running out while asking disables the button", async ({ page }) => {
+    await page.route(`${API}/api/ai-analyze`, (route) =>
+      route.fulfill({
+        status: 429,
+        headers: { "Retry-After": "3600", ...CORS },
+        json: {
+          detail: "no_credits",
+          credits: { enabled: true, limit: 10, remaining: 0, resets_at: resetsAt },
+        },
+      }),
+    );
+    await page.goto(`/w/${encodeURIComponent("сьнег")}`);
+    await page.getByRole("button", { name: "Разабраць з ШІ" }).locator("visible=true").click();
+    await expect(page.getByTestId("ai-panel").getByRole("alert")).toContainText(
+      "Разборы на гэты тыдзень скончыліся.",
+    );
+    await page.getByRole("button", { name: "Схаваць разбор" }).click();
+    await expect(
+      page.getByRole("button", { name: "Разабраць з ШІ" }).locator("visible=true"),
+    ).toBeDisabled();
+  });
+
+  test("the server keeps no addresses", async () => {
+    // Visitor identities are hashes; checked here against the real tables.
+    sql("DO $$ BEGIN IF EXISTS (SELECT 1 FROM ai_credits WHERE subject LIKE '%127.0.0.1%') OR EXISTS (SELECT 1 FROM search_hits WHERE visitor LIKE '%127.0.0.1%') THEN RAISE 'address stored'; END IF; END $$");
+  });
 });

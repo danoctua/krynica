@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
@@ -24,6 +25,21 @@ export const test = base.extend<{ consoleErrors: string[]; allowErrors: RegExp[]
 });
 
 export { expect };
+
+/** Run SQL against the end-to-end database (see start-backend.sh). */
+export function sql(statement: string): void {
+  execFileSync(
+    "docker",
+    ["compose", "exec", "-T", "db", "psql", "-q", "-U", "krynica", "-d", "krynica_e2e", "-c", statement],
+    { cwd: path.join(import.meta.dirname, "..", "..", "backend"), stdio: "pipe" },
+  );
+}
+
+/** CORS headers for responses faked in the browser. */
+export const CORS = {
+  "Access-Control-Allow-Origin": "http://localhost:3100",
+  "Access-Control-Expose-Headers": "Retry-After",
+};
 
 export function isMobile(page: Page): boolean {
   return page.viewportSize()!.width < 768;

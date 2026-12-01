@@ -1,28 +1,71 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 
-import { aiAnalyze, ApiError } from "@/lib/api";
+import { aiAnalyze, ApiError, getCredits } from "@/lib/api";
 import { t } from "@/lib/strings";
-import type { AiResponse, Alternative, Standard } from "@/lib/types";
+import type { AiResponse, Alternative, Credits, Standard } from "@/lib/types";
 
 import { CloseIcon, SparkleIcon } from "./icons";
 import { card, EASE, item } from "./motion";
 import { WordLink } from "./WordLink";
 
-export function AiTrigger({ onClick, className }: { onClick: () => void; className?: string }) {
+const CREDITS_KEY = ["ai-credits"];
+
+/** This visitor's AI breakdowns left this week; null until known or when it cannot be fetched. */
+export function useCredits(): Credits | null {
+  const query = useQuery({
+    queryKey: CREDITS_KEY,
+    queryFn: ({ signal }) => getCredits(signal),
+    staleTime: 60_000,
+    retry: false,
+  });
+  return query.data ?? null;
+}
+
+export function AiTrigger({
+  onClick,
+  cached,
+  className,
+}: {
+  onClick: () => void;
+  /** The word already has a stored answer, which costs no credit. */
+  cached: boolean;
+  className?: string;
+}) {
+  const credits = useCredits();
+  const counted = credits?.enabled === true;
+  const spent = counted && credits.remaining === 0 && !cached;
+  const note = !counted
+    ? null
+    : cached
+      ? t.aiFree
+      : spent
+        ? t.aiNoCredits
+        : t.aiCreditsLeft(credits.remaining, credits.limit);
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      data-testid="ai-trigger"
-      className={`h-12 items-center gap-2 self-start px-0.5 text-base font-medium text-rust hover:text-rust-hover ${className ?? ""}`}
+    <div
+      className={`flex-wrap items-center gap-x-3 gap-y-0.5 self-start ${className ?? ""}`}
+      data-testid="ai-action"
     >
-      <SparkleIcon />
-      {t.askAi}
-    </button>
+      <button
+        type="button"
+        onClick={onClick}
+        disabled={spent}
+        data-testid="ai-trigger"
+        className="flex h-12 items-center gap-2 px-0.5 text-base font-medium text-rust hover:text-rust-hover disabled:text-muted disabled:hover:text-muted"
+      >
+        <SparkleIcon />
+        {t.askAi}
+      </button>
+      {note && (
+        <span data-testid="ai-credits" className="text-sm text-muted">
+          {note}
+        </span>
+      )}
+    </div>
   );
 }
 
@@ -45,9 +88,8 @@ const STAGES = [CACHED_GRACE, 2000, 5000] as const;
 
 function errorMessage(error: Error): string {
   if (error instanceof ApiError) {
-    if (error.status === 429) {
-      return t.aiRateLimited(Math.max(1, Math.ceil((error.retryAfter ?? 3600) / 60)));
-    }
+    if (error.detail === "no_credits") return t.aiNoCredits;
+    if (error.status === 429) return t.aiBusyToday;
     if (error.status === 503) return t.aiUnavailable;
   }
   return t.aiFailed;
@@ -64,9 +106,20 @@ export function AiPanel({
   onClose: () => void;
 }) {
   const reduced = useReducedMotion();
+  const client = useQueryClient();
   const query = useQuery({
     queryKey: ["ai", word],
-    queryFn: ({ signal }) => aiAnalyze(word, signal),
+    queryFn: async ({ signal }) => {
+      try {
+        const answer = await aiAnalyze(word, signal);
+        if (answer.credits) client.setQueryData(CREDITS_KEY, answer.credits);
+        return answer;
+      } catch (error) {
+        const credits = error instanceof ApiError ? error.body?.credits : undefined;
+        if (credits) client.setQueryData(CREDITS_KEY, credits as Credits);
+        throw error;
+      }
+    },
     staleTime: Infinity,
     gcTime: 30 * 60_000,
     retry: false,

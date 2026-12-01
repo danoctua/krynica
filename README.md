@@ -127,9 +127,9 @@ fake AI answers, build the frontend, serve it on port 3100 and drive it in Chrom
 | `GEMINI_API_KEY` | empty | AI analysis answers 503 without it |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | |
 | `GEMINI_FAKE`, `GEMINI_FAKE_DELAY_MS` | `false`, `0` | canned answers for local testing |
-| `AI_RATE_PER_IP_HOUR` | `20` | uncached AI calls per visitor |
-| `AI_GLOBAL_PER_DAY` | `500` | uncached AI calls in total |
-| `IP_HASH_SECRET` | empty | salt for hashed IPs; set it in production |
+| `AI_CREDITS_PER_WEEK` | `10` | uncached AI breakdowns per visitor per week (Monday 00:00 UTC); stored answers are free |
+| `AI_GLOBAL_PER_DAY` | `500` | uncached AI calls in total per UTC day |
+| `IP_HASH_SECRET` | empty | salt for hashed IPs. **Required in production**: without it every IPv4 hash can be reversed by trying all addresses (`openssl rand -hex 32`) |
 | `HTTP_CACHE_ENABLED` | `false` | `Cache-Control` on dictionary answers |
 | `HTTP_CACHE_TTL` | `604800` | seconds |
 | `FORWARDED_ALLOW_IPS` | Compose: Caddy's address | proxies trusted for the client IP |

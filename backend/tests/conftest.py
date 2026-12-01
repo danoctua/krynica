@@ -56,7 +56,7 @@ def make_settings(database: str, **overrides) -> Settings:
         "gemini_api_key": "",
         "gemini_fake": False,
         "prompt_version": "v1",
-        "ai_rate_per_ip_hour": 20,
+        "ai_credits_per_week": 10,
         "ai_global_per_day": 500,
         "http_cache_enabled": False,
         "allowed_origins": "http://localhost:3000",
@@ -68,11 +68,15 @@ def make_settings(database: str, **overrides) -> Settings:
 async def make_client(database, db):
     """Build an API client with chosen settings and AI client."""
     opened = []
-    await db.execute("TRUNCATE ai_cache, ai_rate")
+    await db.execute(
+        "TRUNCATE ai_cache, ai_rate, ai_credits, word_of_day, search_hits, hidden_words"
+    )
 
-    def factory(ai_client=None, **overrides) -> httpx.AsyncClient:
+    def factory(ai_client=None, ip="127.0.0.1", **overrides) -> httpx.AsyncClient:
+        """`ip` is the visitor's address as the API sees it."""
         app = create_app(make_settings(database, **overrides), ai_client=ai_client)
-        client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+        transport = httpx.ASGITransport(app=app, client=(ip, 50000))
+        client = httpx.AsyncClient(transport=transport, base_url="http://test")
         opened.append((client, app))
         return client
 

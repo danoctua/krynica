@@ -92,7 +92,10 @@ export const t = {
   aiUnverified: "няма ў слоўніках",
   aiFailed: "Не атрымалася атрымаць разбор.",
   aiUnavailable: "Разбор ШІ пакуль недаступны.",
-  aiRateLimited: (minutes: number) => `Зашмат запытаў. Паспрабуйце праз ${minutes} хв.`,
+  aiBusyToday: "Сёння разборы ШІ скончыліся для ўсіх. Паспрабуйце заўтра.",
+  aiCreditsLeft: (left: number, limit: number) => `Засталося ${left} з ${limit} на гэтым тыдні`,
+  aiNoCredits: "Разборы на гэты тыдзень скончыліся. Новыя будуць у панядзелак.",
+  aiFree: "Гатовы разбор, у ліміт не лічыцца",
   origin: {
     belarusian: "беларускае слова",
     polonism: "паланізм",

@@ -1,5 +1,6 @@
 """Response models (ARCHITECTURE §7). `frontend/src/lib/types.ts` mirrors these."""
 
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -107,6 +108,15 @@ class AiRequest(BaseModel):
     q: str = Field(max_length=200)
 
 
+class Credits(BaseModel):
+    """AI breakdowns left this week for the caller. `enabled` is false without an API key."""
+
+    enabled: bool = True
+    limit: int
+    remaining: int
+    resets_at: datetime
+
+
 class AiResponse(BaseModel):
     model_config = ConfigDict(protected_namespaces=())
 
@@ -118,3 +128,5 @@ class AiResponse(BaseModel):
     confidence: Confidence
     alternatives_official: list[Alternative]
     alternatives_classical: list[Alternative]
+    credits: Credits | None = None
+
