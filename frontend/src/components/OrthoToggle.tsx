@@ -49,7 +49,7 @@ export function OrthoToggle({ value, onChange }: { value: Mode; onChange: (mode:
                 layoutId="ortho-highlight"
                 aria-hidden="true"
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                className="absolute inset-0 rounded-[4px] bg-paper"
+                className="absolute inset-0 rounded-[4px] border border-line/70 bg-paper shadow-xs"
               />
             )}
             <span className="relative">{t.modes[mode]}</span>

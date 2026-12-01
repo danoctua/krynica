@@ -24,7 +24,7 @@ export function NotFoundCard({
       initial="hidden"
       animate="shown"
       data-testid="not-found"
-      className="flex flex-col gap-5 rounded-card bg-raised px-[18px] py-5 md:grid md:grid-cols-2 md:items-start md:gap-12 md:p-10"
+      className="flex flex-col gap-5 rounded-card border border-line bg-raised px-[18px] py-5 md:grid md:grid-cols-2 md:items-start md:gap-12 md:p-10"
     >
       <div className="contents md:flex md:min-w-0 md:flex-col md:gap-6">
         <motion.div variants={item} className="order-1 flex flex-col gap-2.5 md:gap-3">

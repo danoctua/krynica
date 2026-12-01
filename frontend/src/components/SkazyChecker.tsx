@@ -199,7 +199,9 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                             setAiResult(null);
                           }}
                           className={`rounded-[4px] px-2.5 py-1 font-medium transition-colors ${
-                            active ? "bg-paper text-ink" : "text-muted hover:text-ink"
+                            active
+                              ? "border border-line/70 bg-paper text-ink shadow-xs"
+                              : "text-muted hover:text-ink"
                           }`}
                         >
                           {t.modes[std]}
@@ -231,7 +233,9 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                           aria-checked={active}
                           onClick={() => setDiffView(modeKey)}
                           className={`rounded-[4px] px-2.5 py-1 font-medium transition-colors ${
-                            active ? "bg-paper text-ink" : "text-muted hover:text-ink"
+                            active
+                              ? "border border-line/70 bg-paper text-ink shadow-xs"
+                              : "text-muted hover:text-ink"
                           }`}
                         >
                           {label}
@@ -261,7 +265,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
               type="button"
               disabled={!trimmed || busy}
               onClick={runScan}
-              className="inline-flex h-11 items-center justify-center rounded-control border border-line-strong bg-paper px-4 text-sm font-medium text-ink hover:bg-line disabled:opacity-50"
+              className="inline-flex h-11 items-center justify-center rounded-control border border-line-strong bg-paper px-4 text-sm font-medium text-ink hover:bg-line disabled:text-ink/70 disabled:opacity-60"
             >
               {scanMut.isPending ? t.skazyScanning : t.skazyScan}
             </button>
@@ -280,9 +284,9 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                   }
                   runAi();
                 }}
-                className={`inline-flex h-11 items-center justify-center gap-2 rounded-control border px-4 text-sm font-medium disabled:border-line disabled:bg-paper disabled:text-muted disabled:hover:brightness-100 ${
+                className={`inline-flex h-11 items-center justify-center gap-2 rounded-control border px-4 text-sm font-medium disabled:border-line-strong disabled:bg-paper disabled:text-ink/70 disabled:opacity-60 disabled:hover:brightness-100 ${
                   noCredits
-                    ? "cursor-not-allowed border-line bg-paper text-muted"
+                    ? "cursor-not-allowed border-line-strong bg-paper text-muted"
                     : "border-ai-border bg-ai-bg text-ai-fg hover:brightness-110"
                 }`}
               >

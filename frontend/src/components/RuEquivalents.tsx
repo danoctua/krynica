@@ -28,7 +28,7 @@ export function RuEquivalents({
       initial="hidden"
       animate="shown"
       data-testid="ru-card"
-      className="flex flex-col gap-[22px] rounded-card bg-raised px-[18px] py-5 md:p-10"
+      className="flex flex-col gap-[22px] rounded-card border border-line bg-raised px-[18px] py-5 md:p-10"
     >
       <motion.div variants={item} className="flex flex-col gap-2.5 md:gap-3">
         <Title

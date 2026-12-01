@@ -21,7 +21,7 @@ export function Header() {
   // Telegram draws its own header; show a compact Sloвы / Skazy switcher (and Admin if allowed).
   if (inTelegram) {
     return (
-      <div className="flex items-center justify-between gap-3 pt-3 pb-1 text-sm">
+      <div className="flex items-center justify-between gap-3 pt-3 pb-3 text-sm">
         <nav
           aria-label="Раздзелы"
           className="inline-flex rounded-control border border-line bg-raised p-0.5"
@@ -29,7 +29,9 @@ export function Header() {
           <Link
             href="/"
             className={`rounded-[4px] px-3 py-1 font-medium transition-colors ${
-              onWords ? "bg-paper text-ink" : "text-muted hover:text-ink"
+              onWords
+                ? "border border-line/70 bg-paper text-ink shadow-xs"
+                : "text-muted hover:text-ink"
             }`}
           >
             {t.words}
@@ -37,7 +39,9 @@ export function Header() {
           <Link
             href="/skazy"
             className={`rounded-[4px] px-3 py-1 font-medium transition-colors ${
-              onSkazy ? "bg-paper text-ink" : "text-muted hover:text-ink"
+              onSkazy
+                ? "border border-line/70 bg-paper text-ink shadow-xs"
+                : "text-muted hover:text-ink"
             }`}
           >
             {t.sentences}

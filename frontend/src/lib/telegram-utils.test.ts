@@ -56,3 +56,20 @@ test("telegram accent colours override rust and AI button tokens", () => {
     "--on-rust": "#ffffff",
   });
 });
+
+test("telegram light mode darkens low-contrast hint and accent tokens", () => {
+  const { variables, scheme } = themeVariables({
+    bg_color: "#ffffff",
+    secondary_bg_color: "#f4f4f5",
+    text_color: "#000000",
+    hint_color: "#999999",
+    link_color: "#2481cc",
+    button_color: "#3390ec",
+    accent_text_color: "#3390ec",
+    button_text_color: "#ffffff",
+  });
+  assert.equal(scheme, "light");
+  assert.notEqual(variables["--muted"], "#999999");
+  assert.notEqual(variables["--ai-fg"], "#3390ec");
+  assert.notEqual(variables["--rust"], "#3390ec");
+});

@@ -23,8 +23,9 @@
 }
 
 :root[data-scheme="light"] {
-  --line: #e3e3e8;
-  --line-strong: #cfcfd6;
+  --muted: #52565c;
+  --line: #d4d6dc;
+  --line-strong: #aeb3be;
   --yes-bg: #17773f;
   --yes-fg: #ffffff;
   --no-bg: #fcebe9;
