@@ -1,6 +1,6 @@
-"""SQLAlchemy 2.0 mapping of the schema created by alembic/versions/0001_initial.py."""
+"""SQLAlchemy 2.0 mapping of the schema created by the Alembic migrations."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import ForeignKey, SmallInteger, Text, func
 from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
@@ -82,6 +82,34 @@ class AiRate(Base):
     __tablename__ = "ai_rate"
     bucket: Mapped[str] = mapped_column(primary_key=True)
     count: Mapped[int] = mapped_column(default=0)
+
+
+class WordOfDay(Base):
+    __tablename__ = "word_of_day"
+    day: Mapped[date] = mapped_column(primary_key=True)
+    key: Mapped[str]
+    picked_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=func.now())
+
+
+class SearchHit(Base):
+    __tablename__ = "search_hits"
+    day: Mapped[date] = mapped_column(primary_key=True)
+    key: Mapped[str] = mapped_column(primary_key=True)
+    lang: Mapped[str] = mapped_column(primary_key=True)
+    visitor: Mapped[str] = mapped_column(primary_key=True)
+
+
+class HiddenWord(Base):
+    __tablename__ = "hidden_words"
+    key: Mapped[str] = mapped_column(primary_key=True)
+    lang: Mapped[str] = mapped_column(primary_key=True)
+
+
+class AiCredit(Base):
+    __tablename__ = "ai_credits"
+    subject: Mapped[str] = mapped_column(primary_key=True)
+    week: Mapped[date] = mapped_column(primary_key=True)
+    used: Mapped[int] = mapped_column(default=0)
 
 
 class DatasetMeta(Base):
