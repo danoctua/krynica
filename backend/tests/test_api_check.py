@@ -193,12 +193,19 @@ async def test_cors(client):
 
 
 async def test_definition_and_source_urls(client):
+    from app.services.lookup import source_url
+
     body = (await client.get("/api/check", params={"q": "ровар"})).json()
     first = body["be"][0]
     assert first["definition"]["source"] == "ТСБЛМ-2022"
     assert "Двухколавая" in first["definition"]["text"]
-    assert all(src["url"] for src in first["official"]["sources"])
-    assert any("verbum.by/?q=" in src["url"] for src in first["official"]["sources"])
+    urls = {src["id"]: src["url"] for src in first["official"]["sources"]}
+    assert all(urls.values())
+    assert "verbum.by/tsbm?q=" in urls["tsbm1984"]
+    assert "verbum.by/brs?q=" in urls["krapivabr2012"]
+    assert "verbum.by/grammardb/" in urls["nazounik2008"]
+    assert source_url("tsblm2022", "снег").startswith("https://verbum.by/tsblm2022/")
+    assert source_url("rbs10", "жаба").startswith("https://verbum.by/rbs10/")
 
 
 async def test_suggest_prefix(client):

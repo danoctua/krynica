@@ -44,27 +44,35 @@ POS_ORDER = ["noun", "verb", "adjective", "adverb", "pronoun", "numeral", "parti
 Registry = dict[str, tuple[int, str, str, str]]
 _source_cache: dict[str, Registry] = {}
 
-VERBUM_SOURCES = {
+VERBUM_ARTICLE_SLUGS = {
+    "tsblm2022": "tsblm2022",
+    "rbs10": "rbs10",
+}
+VERBUM_SEARCH_SLUGS = {
+    "tsblm1996": "tsblm",
+    "tsbm1984": "tsbm",
+    "brs": "brs",
+    "krapivabr2012": "brs",
+    "krapivarb2012": "rbs10",
+}
+VERBUM_FALLBACK_SOURCES = {
     "sbm2012",
-    "tsblm1996",
-    "tsblm2022",
-    "tsbm1984",
-    "krapivabr2012",
-    "krapivarb2012",
-    "brs",
-    "rbs10",
     "piskunou2012",
     "biryla1987",
 }
-GRAMMARDB_SEARCH_URL = "https://bnkorpus.info/grammar.be.html"
 
 
 def source_url(source_id: str, word: str) -> str:
-    if source_id in VERBUM_SOURCES:
-        return f"https://verbum.by/?q={quote(word)}"
+    encoded = quote(word)
+    if slug := VERBUM_ARTICLE_SLUGS.get(source_id):
+        return f"https://verbum.by/{slug}/{encoded}"
+    if slug := VERBUM_SEARCH_SLUGS.get(source_id):
+        return f"https://verbum.by/{slug}?q={encoded}"
+    if source_id in VERBUM_FALLBACK_SOURCES:
+        return f"https://verbum.by/?q={encoded}"
     if source_id == "tarask2005":
         return TARASK_URL
-    return GRAMMARDB_SEARCH_URL
+    return f"https://verbum.by/grammardb/{encoded}"
 
 
 def text_array(values: Iterable[str]):
