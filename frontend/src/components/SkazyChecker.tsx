@@ -20,6 +20,7 @@ import type {
   TextToken,
 } from "@/lib/types";
 
+import { OutOfCreditsPopover } from "./AiCreditsBadge";
 import { useCredits } from "./AiPanel";
 import { SlidersIcon, SparkleIcon } from "./icons";
 
@@ -72,6 +73,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
   const [selectedSegIndex, setSelectedSegIndex] = useState<number | null>(null);
   const [diffView, setDiffView] = useState<"highlights" | "inline">("highlights");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [limitOpen, setLimitOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const scanMut = useMutation({
@@ -263,16 +265,39 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
             >
               {scanMut.isPending ? t.skazyScanning : t.skazyScan}
             </button>
-            <button
-              type="button"
-              disabled={!trimmed || busy || noCredits}
-              title={noCredits ? t.aiNoCredits : undefined}
-              onClick={runAi}
-              className="inline-flex h-11 items-center justify-center gap-2 rounded-control border border-ai-border bg-ai-bg px-4 text-sm font-medium text-ai-fg hover:brightness-110 disabled:border-line disabled:bg-paper disabled:text-muted disabled:hover:brightness-100"
-            >
-              <SparkleIcon size={16} />
-              {aiMut.isPending ? "…" : t.skazyAskAi}
-            </button>
+            <div className="relative inline-flex">
+              <button
+                type="button"
+                data-credits-trigger={noCredits ? "true" : undefined}
+                disabled={!trimmed || busy}
+                aria-disabled={(trimmed && !busy && noCredits) || undefined}
+                aria-expanded={noCredits ? limitOpen : undefined}
+                title={noCredits ? t.aiNoCredits : undefined}
+                onClick={() => {
+                  if (noCredits) {
+                    setLimitOpen((prev) => !prev);
+                    return;
+                  }
+                  runAi();
+                }}
+                className={`inline-flex h-11 items-center justify-center gap-2 rounded-control border px-4 text-sm font-medium disabled:border-line disabled:bg-paper disabled:text-muted disabled:hover:brightness-100 ${
+                  noCredits
+                    ? "cursor-not-allowed border-line bg-paper text-muted"
+                    : "border-ai-border bg-ai-bg text-ai-fg hover:brightness-110"
+                }`}
+              >
+                <SparkleIcon size={16} />
+                {aiMut.isPending ? "…" : t.skazyAskAi}
+              </button>
+              {noCredits && credits && (
+                <OutOfCreditsPopover
+                  open={limitOpen}
+                  onClose={() => setLimitOpen(false)}
+                  credits={credits}
+                  align="left"
+                />
+              )}
+            </div>
             {text && (
               <button
                 type="button"
@@ -284,25 +309,6 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
             )}
           </div>
         </div>
-
-        {!text && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3 text-xs text-muted">
-            <span>{t.tryTitle}:</span>
-            {t.skazyExamples.map((example, idx) => (
-              <button
-                key={idx}
-                type="button"
-                onClick={() => {
-                  handleTextChange(example);
-                  scanMut.mutate({ input: example, std: standard });
-                }}
-                className="rounded-control border border-line bg-paper px-2.5 py-1 text-left text-ink hover:border-rust"
-              >
-                {example.slice(0, 48)}…
-              </button>
-            ))}
-          </div>
-        )}
       </section>
 
       {scanMut.error && (

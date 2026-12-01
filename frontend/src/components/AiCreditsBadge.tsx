@@ -4,11 +4,12 @@ import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
 import { t } from "@/lib/strings";
+import type { Credits } from "@/lib/types";
 
-import { useCredits } from "./AiPanel";
+import { useCreditsQuery } from "./AiPanel";
 import { CloseIcon, SparkleIcon } from "./icons";
 
-function formatResetDate(iso: string): string {
+export function formatResetDate(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   try {
@@ -24,8 +25,81 @@ function formatResetDate(iso: string): string {
   }
 }
 
+export function OutOfCreditsPopover({
+  open,
+  onClose,
+  credits,
+  align = "right",
+}: {
+  open: boolean;
+  onClose: () => void;
+  credits: Credits;
+  align?: "left" | "right";
+}) {
+  const popoverRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as HTMLElement | null;
+      if (popoverRef.current?.contains(target) || target?.closest("[data-credits-trigger]")) {
+        return;
+      }
+      onClose();
+    }
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") onClose();
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onClose]);
+
+  return (
+    <AnimatePresence>
+      {open && (
+        <motion.div
+          ref={popoverRef}
+          role="dialog"
+          aria-label={t.aiCreditsTitle}
+          initial={{ opacity: 0, y: -6, scale: 0.98 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          exit={{ opacity: 0, y: -4, scale: 0.98 }}
+          transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+          className={`absolute top-full z-40 mt-2 w-72 rounded-card border border-line-strong bg-raised p-4 text-left shadow-lg ${
+            align === "left" ? "left-0" : "right-0"
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2 pb-2">
+            <div className="flex items-center gap-1.5 text-sm font-medium text-ink">
+              <SparkleIcon size={15} className="text-rust" />
+              <span>{t.aiCreditsTitle}</span>
+            </div>
+            <button
+              type="button"
+              aria-label={t.aiClose}
+              onClick={onClose}
+              className="-mr-1.5 flex size-7 items-center justify-center rounded text-muted hover:text-ink"
+            >
+              <CloseIcon size={14} />
+            </button>
+          </div>
+          <p className="text-sm font-medium text-ink">{t.aiCreditsPopupExhausted(credits.limit)}</p>
+          <p className="mt-2.5 border-t border-line pt-2 text-xs text-muted">
+            {t.aiCreditsResetLabel}:{" "}
+            <span className="text-ink">{formatResetDate(credits.resets_at)}</span>
+          </p>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
+
 export function AiCreditsBadge() {
-  const credits = useCredits();
+  const { data: credits, isPending } = useCreditsQuery();
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -47,6 +121,15 @@ export function AiCreditsBadge() {
     };
   }, [open]);
 
+  if (isPending) {
+    return (
+      <span
+        aria-hidden="true"
+        className="skeleton inline-block h-8 w-[62px] rounded-control"
+      />
+    );
+  }
+
   if (credits?.enabled !== true) return null;
 
   const exhausted = credits.remaining === 0;
@@ -60,7 +143,7 @@ export function AiCreditsBadge() {
         aria-haspopup="dialog"
         aria-label={t.aiCreditsTitle}
         onClick={() => setOpen((prev) => !prev)}
-        className={`inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-xs font-medium transition-colors ${
+        className={`inline-flex h-8 min-w-[62px] items-center justify-center gap-1.5 rounded-control border px-2.5 text-xs font-medium transition-colors ${
           exhausted
             ? "border-line bg-raised text-muted hover:border-line-strong hover:text-ink"
             : "border-ai-border/70 bg-ai-bg text-ai-fg hover:brightness-110"

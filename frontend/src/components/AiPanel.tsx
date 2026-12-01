@@ -8,21 +8,26 @@ import { aiAnalyze, ApiError, getCredits } from "@/lib/api";
 import { t } from "@/lib/strings";
 import type { AiResponse, Alternative, Credits, Standard } from "@/lib/types";
 
+import { OutOfCreditsPopover } from "./AiCreditsBadge";
 import { CloseIcon, SparkleIcon } from "./icons";
 import { card, EASE, item } from "./motion";
 import { WordLink } from "./WordLink";
 
 const CREDITS_KEY = ["ai-credits"];
 
-/** This visitor's AI breakdowns left this week; null until known or when it cannot be fetched. */
-export function useCredits(): Credits | null {
-  const query = useQuery({
+/** Full React Query result for the visitor's AI credits. */
+export function useCreditsQuery() {
+  return useQuery({
     queryKey: CREDITS_KEY,
     queryFn: ({ signal }) => getCredits(signal),
     staleTime: 60_000,
     retry: false,
   });
-  return query.data ?? null;
+}
+
+/** This visitor's AI breakdowns left this week; null until known or when it cannot be fetched. */
+export function useCredits(): Credits | null {
+  return useCreditsQuery().data ?? null;
 }
 
 export function AiTrigger({
@@ -36,20 +41,43 @@ export function AiTrigger({
   className?: string;
 }) {
   const credits = useCredits();
+  const [limitOpen, setLimitOpen] = useState(false);
   const counted = credits?.enabled === true;
   const spent = counted && credits.remaining === 0 && !cached;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={spent}
-      title={spent ? t.aiNoCredits : undefined}
-      data-testid="ai-trigger"
-      className={`inline-flex h-11 items-center justify-center gap-2 rounded-control border border-ai-border bg-ai-bg px-4 text-sm font-medium text-ai-fg hover:brightness-110 disabled:border-line disabled:bg-paper disabled:text-muted disabled:hover:brightness-100 ${className ?? ""}`}
-    >
-      <SparkleIcon size={16} />
-      {t.askAi}
-    </button>
+    <div className="relative inline-flex">
+      <button
+        type="button"
+        data-credits-trigger={spent ? "true" : undefined}
+        onClick={() => {
+          if (spent) {
+            setLimitOpen((prev) => !prev);
+            return;
+          }
+          onClick();
+        }}
+        aria-disabled={spent || undefined}
+        aria-expanded={spent ? limitOpen : undefined}
+        title={spent ? t.aiNoCredits : undefined}
+        data-testid="ai-trigger"
+        className={`inline-flex h-11 items-center justify-center gap-2 rounded-control border px-4 text-sm font-medium ${
+          spent
+            ? "cursor-not-allowed border-line bg-paper text-muted"
+            : "border-ai-border bg-ai-bg text-ai-fg hover:brightness-110"
+        } ${className ?? ""}`}
+      >
+        <SparkleIcon size={16} />
+        {t.askAi}
+      </button>
+      {spent && credits && (
+        <OutOfCreditsPopover
+          open={limitOpen}
+          onClose={() => setLimitOpen(false)}
+          credits={credits}
+          align="left"
+        />
+      )}
+    </div>
   );
 }
 
