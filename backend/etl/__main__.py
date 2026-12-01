@@ -14,6 +14,7 @@ SAMPLE_INPUTS = {
     "tarask": SAMPLE_DIR / "wordlist",
     "rbs10": SAMPLE_DIR / "rbs10.html",
     "brs": SAMPLE_DIR / "brs.dsl",
+    "tsblm2022": SAMPLE_DIR / "tsblm2022.html",
 }
 
 

@@ -1,6 +1,6 @@
 from lxml import etree
 
-from etl.parsers import grammardb, tarask_wordlist, verbum_dsl, verbum_rbs10
+from etl.parsers import grammardb, tarask_wordlist, verbum_dsl, verbum_rbs10, verbum_tsblm
 from etl.rows import Dataset
 
 RBS10 = """<style>.ms-2 {margin-left: 20px}</style>
@@ -123,3 +123,20 @@ def test_tarask_line():
         ["сьнег", "сьнегам", "сьнегу"],
     )
     assert tarask_wordlist.parse_line("\n") is None
+
+
+def test_tsblm_parser():
+    sample = [
+        '<p><strong class="hw">ро́вар</strong>, -а, <i><v-abbr>м.</v-abbr></i></p>',
+        '<p class="ms-2">Двухколавая машына для язды.</p>',
+        "<p><v-abbr>◊</v-abbr></p>",
+        '<p class="ms-2"><strong class="phr">На ровары</strong> — хутка.</p>',
+        "<hr/>",
+        '<p><strong class="hw">снег</strong>, сне́гу, <i><v-abbr>м.</v-abbr></i></p>',
+        '<p class="ms-2"><strong>1.</strong> Атмасферныя ападкі.</p>',
+        "<hr/>",
+    ]
+    assert list(verbum_tsblm.parse_lines(sample)) == [
+        ("ровар", "Двухколавая машына для язды."),
+        ("снег", "Атмасферныя ападкі."),
+    ]

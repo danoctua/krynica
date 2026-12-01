@@ -19,7 +19,7 @@ import asyncpg
 from app import sources
 from etl import fetch
 from etl.bridge import run as bridge
-from etl.parsers import grammardb, tarask_wordlist, verbum_dsl, verbum_rbs10
+from etl.parsers import grammardb, tarask_wordlist, verbum_dsl, verbum_rbs10, verbum_tsblm
 from etl.rows import Dataset
 
 log = logging.getLogger("etl.load")
@@ -180,6 +180,9 @@ async def load(
         if "verbum" in stages:
             data.add_glosses(verbum_dsl.parse_file(inputs["brs"]))
             mark = timed(f"glosses ({data.stats['glosses']})", mark)
+            if (tsblm := inputs.get("tsblm2022")) and tsblm.exists():
+                data.add_definitions(verbum_tsblm.parse_file(tsblm))
+                mark = timed(f"definitions ({data.stats['definitions']})", mark)
             translations = data.add_translations(verbum_rbs10.parse_file(inputs["rbs10"]))
             mark = timed(f"translations ({len(translations)})", mark)
 

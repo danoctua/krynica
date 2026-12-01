@@ -18,6 +18,7 @@ class SourceRef(BaseModel):
     id: str
     short: str
     title: str
+    url: str | None = None
 
 
 class StandardStatus(BaseModel):
@@ -38,6 +39,11 @@ class Gloss(BaseModel):
     source: str
 
 
+class Definition(BaseModel):
+    text: str
+    source: str
+
+
 class FormItem(BaseModel):
     form: str
     standard: Literal["official", "classical", "nonstandard"]
@@ -52,6 +58,7 @@ class BeResult(BaseModel):
     classical: StandardStatus
     bridge: Bridge | None
     gloss: Gloss | None
+    definition: Definition | None = None
     note: str | None
     forms: list[FormItem]
 
@@ -96,6 +103,19 @@ class CheckResponse(BaseModel):
     ru: RuResult | None
     suggestions: list[Suggestion]
     ai_cached: AiCachedSummary | None
+
+
+class AutocompleteItem(BaseModel):
+    key: str
+    lemma: str
+    lang: Literal["be", "ru"]
+    official: bool
+    classical: bool
+
+
+class AutocompleteResponse(BaseModel):
+    query: str
+    items: list[AutocompleteItem]
 
 
 class Alternative(BaseModel):

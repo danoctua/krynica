@@ -190,3 +190,22 @@ async def test_cors(client):
     assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
     other = await client.get("/api/check?q=дом", headers={"Origin": "https://evil.example"})
     assert "access-control-allow-origin" not in other.headers
+
+
+async def test_definition_and_source_urls(client):
+    body = (await client.get("/api/check", params={"q": "ровар"})).json()
+    first = body["be"][0]
+    assert first["definition"]["source"] == "ТСБЛМ-2022"
+    assert "Двухколавая" in first["definition"]["text"]
+    assert all(src["url"] for src in first["official"]["sources"])
+    assert any("verbum.by/?q=" in src["url"] for src in first["official"]["sources"])
+
+
+async def test_suggest_prefix(client):
+    res = await client.get("/api/suggest", params={"q": "ров"})
+    assert res.status_code == 200
+    items = res.json()["items"]
+    assert any(item["key"] == "ровар" and item["official"] for item in items)
+
+    empty = await client.get("/api/suggest", params={"q": "abc"})
+    assert empty.status_code == 200 and empty.json()["items"] == []

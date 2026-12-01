@@ -31,6 +31,7 @@ class LemmaRow:
     # GrammarDB lists the word but states no orthography for it.
     unmarked: bool = False
     gloss: str | None = None
+    definition: str | None = None
 
     def sources_json(self) -> list[dict]:
         entries = []
@@ -43,6 +44,8 @@ class LemmaRow:
             entries.append(entry)
         if self.gloss:
             entries.append({"source": "brs", "gloss": self.gloss})
+        if self.definition:
+            entries.append({"source": "tsblm2022", "definition": self.definition})
         return entries
 
 
@@ -198,6 +201,18 @@ class Dataset:
             if row and (row.in_official or row.official_legacy):
                 row.gloss = gloss
                 self.stats["glosses"] += 1
+
+    def add_definitions(self, entries: Iterable[tuple[str, str]]) -> None:
+        seen: set[str] = set()
+        for headword, definition in entries:
+            key = key_of(headword)
+            if key is None or key in seen:
+                continue
+            seen.add(key)
+            row = self.best_row(key)
+            if row and (row.in_official or row.official_legacy):
+                row.definition = definition
+                self.stats["definitions"] += 1
 
     def add_translations(
         self, articles: Iterable[tuple[str, list[str]]]

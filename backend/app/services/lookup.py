@@ -2,8 +2,9 @@
 
 import re
 from collections.abc import Iterable
+from urllib.parse import quote
 
-from sqlalchemy import any_, bindparam, func, literal, select, text
+from sqlalchemy import any_, bindparam, case, func, literal, or_, select, text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.types import Text
@@ -13,9 +14,11 @@ from app.core.normalize import InvalidWord, loose, normalize_phrase
 from app.models import AiCache, DatasetMeta, Lemma, LemmaLink, Source, Translation, Wordform
 from app.schemas import (
     AiCachedSummary,
+    AutocompleteItem,
     BeResult,
     Bridge,
     CheckResponse,
+    Definition,
     FormItem,
     Gloss,
     Mode,
@@ -27,7 +30,7 @@ from app.schemas import (
     Suggestion,
 )
 from app.services.russian import ru_lemmas
-from app.sources import ORDER
+from app.sources import ORDER, TARASK_URL
 
 MAX_RESULTS = 6
 MAX_SUGGESTIONS = 5
@@ -40,6 +43,28 @@ POS_ORDER = ["noun", "verb", "adjective", "adverb", "pronoun", "numeral", "parti
 
 Registry = dict[str, tuple[int, str, str, str]]
 _source_cache: dict[str, Registry] = {}
+
+VERBUM_SOURCES = {
+    "sbm2012",
+    "tsblm1996",
+    "tsblm2022",
+    "tsbm1984",
+    "krapivabr2012",
+    "krapivarb2012",
+    "brs",
+    "rbs10",
+    "piskunou2012",
+    "biryla1987",
+}
+GRAMMARDB_SEARCH_URL = "https://bnkorpus.info/grammar.be.html"
+
+
+def source_url(source_id: str, word: str) -> str:
+    if source_id in VERBUM_SOURCES:
+        return f"https://verbum.by/?q={quote(word)}"
+    if source_id == "tarask2005":
+        return TARASK_URL
+    return GRAMMARDB_SEARCH_URL
 
 
 def text_array(values: Iterable[str]):
@@ -229,13 +254,19 @@ async def be_results(session: AsyncSession, key: str, registry: Registry) -> lis
         entries = [entry for r in rows for entry in r.sources_json]
         refs: dict[str, dict[str, SourceRef]] = {"official": {}, "classical": {}}
         for entry in sorted(entries, key=lambda e: registry.get(e["source"], (999,))[0]):
-            if "gloss" in entry or entry["source"] not in registry:
+            if "gloss" in entry or "definition" in entry or entry["source"] not in registry:
                 continue
             _, short, category, title = registry[entry["source"]]
             if category in refs:
-                ref = SourceRef(id=entry["source"], short=short, title=title)
+                ref = SourceRef(
+                    id=entry["source"],
+                    short=short,
+                    title=title,
+                    url=source_url(entry["source"], rows[0].lemma_normalized),
+                )
                 refs[category].setdefault(short, ref)
         gloss = next((e for e in entries if "gloss" in e), None)
+        defn = next((e for e in entries if "definition" in e), None)
         note = next((e["note"] for e in entries if "note" in e), None)
         if all(unmarked(r) for r in rows):
             note = "unmarked"
@@ -260,6 +291,12 @@ async def be_results(session: AsyncSession, key: str, registry: Registry) -> lis
                 bridge=await find_bridge(session, rows),
                 gloss=Gloss(ru=gloss["gloss"], source=registry.get("brs", (0, "БРС"))[1])
                 if gloss
+                else None,
+                definition=Definition(
+                    text=defn["definition"],
+                    source=registry.get(defn["source"], (0, "ТСБЛМ-2022"))[1],
+                )
+                if defn
                 else None,
                 note=note,
                 forms=[FormItem(form=f, standard=s) for f, s in forms[:MAX_FORMS]],
@@ -414,6 +451,70 @@ async def suggestions(session: AsyncSession, key: str, mode: Mode) -> list[Sugge
     if mode != "all":
         result.sort(key=lambda s: not getattr(s, mode))
     return result
+
+
+# -- Autocomplete -------------------------------------------------------------
+
+
+def _escape_like(prefix: str) -> str:
+    return prefix.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+async def autocomplete(
+    session: AsyncSession, raw_query: str, mode: Mode = "all", limit: int = 7
+) -> list[AutocompleteItem]:
+    try:
+        key = normalize_phrase(raw_query)
+    except InvalidWord:
+        return []
+
+    prefix = loose(key)
+    pattern = f"{_escape_like(prefix)}%"
+    loose_col = func.translate(Lemma.lemma_normalized, "ё", "е")
+
+    filters = [
+        loose_col.like(pattern, escape="\\"),
+        or_(
+            Lemma.lang == "ru",
+            Lemma.in_official,
+            Lemma.official_legacy,
+            Lemma.in_classical,
+        ),
+    ]
+    if mode == "official":
+        filters.append(or_(Lemma.lang == "ru", Lemma.in_official, Lemma.official_legacy))
+    elif mode == "classical":
+        filters.append(or_(Lemma.lang == "ru", Lemma.in_classical))
+
+    stmt = (
+        select(Lemma)
+        .where(*filters)
+        .order_by(
+            case((loose_col == prefix, 0), else_=1),
+            case((Lemma.lang == "be", 0), else_=1),
+            func.length(Lemma.lemma_normalized),
+            Lemma.in_official.desc(),
+            Lemma.lemma_normalized,
+        )
+        .limit(limit * 4)
+    )
+    rows = (await session.scalars(stmt)).all()
+    items: dict[tuple[str, str], AutocompleteItem] = {}
+    for row in rows:
+        pair = (row.lemma_normalized, row.lang)
+        existing = items.get(pair)
+        if existing:
+            existing.official |= row.in_official or row.official_legacy
+            existing.classical |= row.in_classical
+        elif len(items) < limit:
+            items[pair] = AutocompleteItem(
+                key=row.lemma_normalized,
+                lemma=row.lemma_display,
+                lang=row.lang,
+                official=row.in_official or row.official_legacy,
+                classical=row.in_classical,
+            )
+    return list(items.values())
 
 
 # -- Whole check --------------------------------------------------------------

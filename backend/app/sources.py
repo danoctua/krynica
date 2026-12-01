@@ -71,6 +71,14 @@ SOURCES: list[SourceInfo] = [
         VERBUM_LICENSE,
         VERBUM_URL,
     ),
+    SourceInfo(
+        "tsblm2022",
+        "Тлумачальны слоўнік беларускай літаратурнай мовы (2022)",
+        "ТСБЛМ-2022",
+        "official",
+        VERBUM_LICENSE,
+        VERBUM_URL,
+    ),
 ]
 
 BY_ID = {source.id: source for source in SOURCES}

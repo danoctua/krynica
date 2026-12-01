@@ -3,7 +3,7 @@ import hashlib
 from fastapi import APIRouter, Query, Request, Response
 
 from app.core.normalize import normalize
-from app.schemas import CheckResponse, Mode
+from app.schemas import AutocompleteResponse, CheckResponse, Mode
 from app.services import lookup
 
 router = APIRouter()
@@ -50,3 +50,17 @@ async def check(
         return Response(status_code=304, headers=headers)
     response.headers.update(headers)
     return result
+
+
+@router.get("/api/suggest", response_model=AutocompleteResponse)
+async def suggest(
+    request: Request,
+    response: Response,
+    q: str = Query(""),
+    mode: Mode = "all",
+    limit: int = Query(7, ge=1, le=12),
+):
+    async with request.app.state.sessions() as session:
+        items = await lookup.autocomplete(session, q, mode, limit)
+    response.headers["Cache-Control"] = cache_control(request)
+    return AutocompleteResponse(query=q.strip(), items=items)
