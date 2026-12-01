@@ -37,6 +37,17 @@ class Settings(DatabaseSettings):
     http_cache_ttl: int = 604800
 
     forwarded_allow_ips: str = "127.0.0.1"
+    telegram_bot_token: str = ""
+    admin_telegram_ids: str = ""
+
+    @property
+    def admin_tg_ids(self) -> set[int]:
+        ids: set[int] = set()
+        for raw in self.admin_telegram_ids.split(","):
+            raw = raw.strip()
+            if raw.isdigit() and int(raw) > 0:
+                ids.add(int(raw))
+        return ids
 
     @property
     def origins(self) -> list[str]:

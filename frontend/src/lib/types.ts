@@ -92,6 +92,36 @@ export interface Credits {
   limit: number;
   remaining: number;
   resets_at: string;
+  is_admin?: boolean;
+}
+
+export interface ReferralCode {
+  code: string;
+  label: string;
+  extra_credits: number;
+  enabled: boolean;
+  used_this_week: number;
+  limit: number;
+  created_at: string;
+}
+
+export interface TelegramGrant {
+  telegram_user_id: number;
+  label: string;
+  extra_credits: number;
+  enabled: boolean;
+  used_this_week: number;
+  limit: number;
+  created_at: string;
+}
+
+export interface AdminOverview {
+  week: string;
+  base_limit: number;
+  global_used_today: number;
+  global_daily_limit: number;
+  codes: ReferralCode[];
+  telegram_grants: TelegramGrant[];
 }
 
 export interface WordOfDay {

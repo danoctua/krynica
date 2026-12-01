@@ -76,7 +76,8 @@ async def make_client(database, db):
     """Build an API client with chosen settings and AI client."""
     opened = []
     await db.execute(
-        "TRUNCATE ai_cache, ai_rate, ai_credits, word_of_day, search_hits, hidden_words"
+        "TRUNCATE ai_cache, ai_rate, ai_credits, word_of_day, search_hits, hidden_words, "
+        "referral_codes, telegram_grants"
     )
 
     def factory(ai_client=None, ip="127.0.0.1", **overrides) -> httpx.AsyncClient:

@@ -12,7 +12,7 @@ from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.models import AiCache
+from app.models import AiCache, ReferralCode, TelegramGrant
 from app.schemas import (
     AiResponse,
     Alternative,
@@ -24,6 +24,7 @@ from app.schemas import (
     Suggestion,
 )
 from app.services import credits, lookup, ratelimit
+from app.services.telegram import TelegramUser
 from app.settings import Settings
 
 log = logging.getLogger("krynica.ai")
@@ -201,32 +202,85 @@ class Analyzer:
     def _subject(self, client_ip: str, now: datetime) -> str:
         return credits.subject_for(client_ip, self.settings.ip_hash_secret, now)
 
-    async def credits_for(self, client_ip: str) -> Credits:
+    def _is_admin(self, tg_user: TelegramUser | None) -> bool:
+        return bool(tg_user and tg_user.id in self.settings.admin_tg_ids)
+
+    async def resolve_quota(
+        self,
+        session: AsyncSession,
+        client_ip: str,
+        referral_code: str | None,
+        tg_user: TelegramUser | None,
+        now: datetime,
+    ) -> tuple[str, int]:
+        base = self.settings.ai_credits_per_week
+        if tg_user is not None:
+            grant = await session.get(TelegramGrant, tg_user.id)
+            if grant and grant.enabled:
+                return f"tg:{tg_user.id}", base + grant.extra_credits
+        if referral_code:
+            normalized = referral_code.strip().lower()
+            if normalized:
+                row = await session.get(ReferralCode, normalized)
+                if row and row.enabled:
+                    return f"code:{row.code}", base + row.extra_credits
+        return self._subject(client_ip, now), base
+
+    async def credits_for(
+        self,
+        client_ip: str,
+        *,
+        referral_code: str | None = None,
+        tg_user: TelegramUser | None = None,
+    ) -> Credits:
         now = datetime.now(UTC)
         async with self.sessions() as session:
-            return await credits.status(
+            subject, limit = await self.resolve_quota(
+                session, client_ip, referral_code, tg_user, now
+            )
+            balance = await credits.status(
                 session,
-                self._subject(client_ip, now),
-                self.settings.ai_credits_per_week,
+                subject,
+                limit,
                 now,
                 enabled=self.client is not None,
             )
+            balance.is_admin = self._is_admin(tg_user)
+            return balance
 
-    async def analyze(self, key: str, client_ip: str) -> AiResponse:
+    async def analyze(
+        self,
+        key: str,
+        client_ip: str,
+        *,
+        referral_code: str | None = None,
+        tg_user: TelegramUser | None = None,
+    ) -> AiResponse:
         now = datetime.now(UTC)
-        subject = self._subject(client_ip, now)
-        limit = self.settings.ai_credits_per_week
+        is_admin = self._is_admin(tg_user)
         async with self.sessions() as session:
+            subject, limit = await self.resolve_quota(
+                session, client_ip, referral_code, tg_user, now
+            )
             if entry := await self._cached(session, key):
                 # Stored answers cost nothing.
                 enabled = self.client is not None
                 balance = await credits.status(session, subject, limit, now, enabled=enabled)
+                balance.is_admin = is_admin
                 return await self._respond(session, entry, cached=True, balance=balance)
         if self.client is None:
             raise AiUnavailable
         # Both counters roll back together if either refuses.
         async with self.sessions() as session, session.begin():
-            balance = await credits.reserve(session, subject, limit, now)
+            subject, limit = await self.resolve_quota(
+                session, client_ip, referral_code, tg_user, now
+            )
+            try:
+                balance = await credits.reserve(session, subject, limit, now)
+            except credits.NoCredits as spent:
+                spent.credits.is_admin = is_admin
+                raise
+            balance.is_admin = is_admin
             await ratelimit.consume_global(session, self.settings.ai_global_per_day, now)
         try:
             response, fresh = await self._answer(key, balance)
@@ -244,7 +298,9 @@ class Analyzer:
             # Another request answered this word while we waited: nothing was spent.
             await self._refund(subject, now, release_global=True)
             async with self.sessions() as session:
-                response.credits = await credits.status(session, subject, limit, now)
+                balance = await credits.status(session, subject, limit, now)
+                balance.is_admin = is_admin
+                response.credits = balance
         return response
 
     async def _refund(self, subject: str, now: datetime, *, release_global: bool) -> None:

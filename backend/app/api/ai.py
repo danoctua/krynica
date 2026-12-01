@@ -1,15 +1,20 @@
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 
 from app.core.normalize import normalize
-from app.schemas import AiRequest, AiResponse, Credits
+from app.models import ReferralCode
+from app.schemas import AiRequest, AiResponse, Credits, ReferralRedeemRequest
 from app.services.ai import AiFailed, AiUnavailable
 from app.services.credits import NoCredits
 from app.services.ratelimit import RateLimited, seconds_until
+from app.services.telegram import telegram_user_from_request
 
 router = APIRouter()
+
+REF_COOKIE = "krynica_ref"
+REF_MAX_AGE = 365 * 24 * 60 * 60
 
 
 def error(status: int, detail: str, body: dict | None = None, **headers: str) -> JSONResponse:
@@ -25,9 +30,25 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _set_ref_cookie(response: JSONResponse | RedirectResponse, request: Request, code: str) -> None:
+    response.set_cookie(
+        key=REF_COOKIE,
+        value=code,
+        max_age=REF_MAX_AGE,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=request.url.scheme == "https",
+    )
+
+
 @router.get("/api/ai-credits", response_model=Credits)
 async def ai_credits(request: Request):
-    balance = await request.app.state.analyzer.credits_for(client_ip(request))
+    balance = await request.app.state.analyzer.credits_for(
+        client_ip(request),
+        referral_code=request.cookies.get(REF_COOKIE),
+        tg_user=telegram_user_from_request(request),
+    )
     return JSONResponse(balance.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
 
 
@@ -35,7 +56,12 @@ async def ai_credits(request: Request):
 async def ai_analyze(request: Request, body: AiRequest):
     key = normalize(body.q)
     try:
-        return await request.app.state.analyzer.analyze(key, client_ip(request))
+        return await request.app.state.analyzer.analyze(
+            key,
+            client_ip(request),
+            referral_code=request.cookies.get(REF_COOKIE),
+            tg_user=telegram_user_from_request(request),
+        )
     except AiUnavailable:
         return error(503, "ai_unavailable")
     except AiFailed:
@@ -50,3 +76,44 @@ async def ai_analyze(request: Request, body: AiRequest):
         )
     except RateLimited as limited:
         return error(429, "rate_limited", **{"Retry-After": str(limited.retry_after)})
+
+
+@router.get("/api/ref/{code}")
+async def redeem_referral_link(request: Request, code: str):
+    normalized = code.strip().lower()
+    async with request.app.state.sessions() as session:
+        row = await session.get(ReferralCode, normalized) if normalized else None
+    if row and row.enabled:
+        response = RedirectResponse(url="/", status_code=302)
+        _set_ref_cookie(response, request, row.code)
+        return response
+    return RedirectResponse(url="/?ref=invalid", status_code=302)
+
+
+@router.post("/api/referral", response_model=Credits)
+async def redeem_referral(request: Request, body: ReferralRedeemRequest):
+    normalized = body.code.strip().lower()
+    async with request.app.state.sessions() as session:
+        row = await session.get(ReferralCode, normalized) if normalized else None
+    if not row or not row.enabled:
+        return error(404, "invalid_code")
+    balance = await request.app.state.analyzer.credits_for(
+        client_ip(request),
+        referral_code=row.code,
+        tg_user=telegram_user_from_request(request),
+    )
+    response = JSONResponse(balance.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
+    _set_ref_cookie(response, request, row.code)
+    return response
+
+
+@router.delete("/api/referral", response_model=Credits)
+async def clear_referral(request: Request):
+    balance = await request.app.state.analyzer.credits_for(
+        client_ip(request),
+        referral_code=None,
+        tg_user=telegram_user_from_request(request),
+    )
+    response = JSONResponse(balance.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
+    response.delete_cookie(key=REF_COOKIE, path="/")
+    return response

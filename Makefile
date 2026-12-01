@@ -29,5 +29,5 @@ psql:
 
 # What a dictionary load cannot rebuild.
 backup:
-	umask 077; $(COMPOSE) exec -T db pg_dump -U krynica -t ai_cache -t ai_credits -t word_of_day -t hidden_words krynica > backup-$$(date +%F).sql
+	umask 077; $(COMPOSE) exec -T db pg_dump -U krynica -t ai_cache -t ai_credits -t word_of_day -t hidden_words -t referral_codes -t telegram_grants krynica > backup-$$(date +%F).sql
 	gzip -f backup-$$(date +%F).sql

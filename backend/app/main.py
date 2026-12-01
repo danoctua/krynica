@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import logs
-from app.api import ai, check, health, home
+from app.api import admin, ai, check, health, home
 from app.core.normalize import InvalidWord
 from app.db import make_engine, make_sessionmaker
 from app.services import ratelimit
@@ -64,8 +64,9 @@ def create_app(settings: Settings | None = None, ai_client: AiClient | None = _D
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.origins,
-        allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type", "If-None-Match"],
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
+        allow_headers=["Content-Type", "If-None-Match", "X-Telegram-Init-Data"],
         expose_headers=["ETag", "Retry-After"],
     )
 
@@ -85,6 +86,7 @@ def create_app(settings: Settings | None = None, ai_client: AiClient | None = _D
 
     app.include_router(check.router)
     app.include_router(ai.router)
+    app.include_router(admin.router)
     app.include_router(home.router)
     app.include_router(health.router)
     return app

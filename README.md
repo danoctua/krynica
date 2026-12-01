@@ -143,6 +143,7 @@ fake AI answers, build the frontend, serve it on port 3100 and drive it in Chrom
 | `HTTP_CACHE_ENABLED` | `false` | `Cache-Control` on dictionary answers |
 | `HTTP_CACHE_TTL` | `604800` | seconds |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | proxies trusted for the client IP; fixed in production |
+| `TELEGRAM_BOT_TOKEN`, `ADMIN_TELEGRAM_IDS` | empty | optional Telegram Mini App auth for `/admin` (comma-separated Telegram user IDs) |
 | `PROMPT_VERSION` | `v1` | change to discard cached AI answers |
 | `POSTGRES_PASSWORD` | **required** | Compose only; letters and digits only (`openssl rand -hex 24`) |
 | `DB_PORT`, `API_PORT` | `5432`, `8000` | Compose only, bound to 127.0.0.1 |

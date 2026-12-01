@@ -115,6 +115,64 @@ class Credits(BaseModel):
     limit: int
     remaining: int
     resets_at: datetime
+    is_admin: bool = False
+
+
+class ReferralRedeemRequest(BaseModel):
+    code: str = Field(min_length=1, max_length=64)
+
+
+class ReferralCodeOut(BaseModel):
+    code: str
+    label: str
+    extra_credits: int
+    enabled: bool
+    used_this_week: int
+    limit: int
+    created_at: datetime
+
+
+class ReferralCodeCreate(BaseModel):
+    code: str | None = Field(default=None, max_length=32)
+    label: str = Field(default="", max_length=120)
+    extra_credits: int = Field(default=10, ge=1, le=10000)
+
+
+class ReferralCodeUpdate(BaseModel):
+    label: str | None = Field(default=None, max_length=120)
+    extra_credits: int | None = Field(default=None, ge=1, le=10000)
+    enabled: bool | None = None
+
+
+class TelegramGrantOut(BaseModel):
+    telegram_user_id: int
+    label: str
+    extra_credits: int
+    enabled: bool
+    used_this_week: int
+    limit: int
+    created_at: datetime
+
+
+class TelegramGrantCreate(BaseModel):
+    telegram_user_id: int = Field(gt=0)
+    label: str = Field(default="", max_length=120)
+    extra_credits: int = Field(default=10, ge=1, le=10000)
+
+
+class TelegramGrantUpdate(BaseModel):
+    label: str | None = Field(default=None, max_length=120)
+    extra_credits: int | None = Field(default=None, ge=1, le=10000)
+    enabled: bool | None = None
+
+
+class AdminOverview(BaseModel):
+    week: date
+    base_limit: int
+    global_used_today: int
+    global_daily_limit: int
+    codes: list[ReferralCodeOut]
+    telegram_grants: list[TelegramGrantOut]
 
 
 class AiResponse(BaseModel):

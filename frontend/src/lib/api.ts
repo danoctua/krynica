@@ -1,4 +1,15 @@
-import type { AiResponse, CheckResponse, Credits, Mode, Popular, WordOfDay } from "./types";
+import { getTelegramInitData } from "./telegram";
+import type {
+  AdminOverview,
+  AiResponse,
+  CheckResponse,
+  Credits,
+  Mode,
+  Popular,
+  ReferralCode,
+  TelegramGrant,
+  WordOfDay,
+} from "./types";
 
 function baseUrl(): string {
   const url =
@@ -30,11 +41,23 @@ export class ApiError extends Error {
 }
 
 async function request<T>(path: string, init: RequestInit): Promise<T> {
-  const response = await fetch(baseUrl() + path, init);
+  const headers = new Headers(init.headers);
+  const initData = typeof window !== "undefined" ? getTelegramInitData() : "";
+  if (initData) {
+    headers.set("X-Telegram-Init-Data", initData);
+  }
+  const response = await fetch(baseUrl() + path, {
+    ...init,
+    headers,
+    ...(typeof window !== "undefined" ? { credentials: "include" as const } : {}),
+  });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
     const retryAfter = Number(response.headers.get("retry-after")) || null;
     throw new ApiError(response.status, String(body?.detail ?? "error"), retryAfter, body);
+  }
+  if (response.status === 204) {
+    return undefined as T;
   }
   return response.json() as Promise<T>;
 }
@@ -71,4 +94,62 @@ export function sendHit(q: string): void {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ q }),
   }).catch(() => {});
+}
+
+export function getAdminOverview(signal?: AbortSignal): Promise<AdminOverview> {
+  return request("/api/admin/overview", { signal, cache: "no-store" });
+}
+
+export function createReferralCode(body: {
+  code?: string;
+  label?: string;
+  extra_credits: number;
+}): Promise<ReferralCode> {
+  return request("/api/admin/codes", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function updateReferralCode(
+  code: string,
+  body: { label?: string; extra_credits?: number; enabled?: boolean },
+): Promise<ReferralCode> {
+  return request(`/api/admin/codes/${encodeURIComponent(code)}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteReferralCode(code: string): Promise<void> {
+  return request(`/api/admin/codes/${encodeURIComponent(code)}`, { method: "DELETE" });
+}
+
+export function createTelegramGrant(body: {
+  telegram_user_id: number;
+  label?: string;
+  extra_credits: number;
+}): Promise<TelegramGrant> {
+  return request("/api/admin/telegram", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function updateTelegramGrant(
+  telegramUserId: number,
+  body: { label?: string; extra_credits?: number; enabled?: boolean },
+): Promise<TelegramGrant> {
+  return request(`/api/admin/telegram/${telegramUserId}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteTelegramGrant(telegramUserId: number): Promise<void> {
+  return request(`/api/admin/telegram/${telegramUserId}`, { method: "DELETE" });
 }

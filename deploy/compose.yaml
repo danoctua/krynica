@@ -65,6 +65,8 @@ services:
       AI_GLOBAL_PER_DAY: ${AI_GLOBAL_PER_DAY:-500}
       HTTP_CACHE_ENABLED: ${CACHE_ENABLED:-false}
       HTTP_CACHE_TTL: ${HTTP_CACHE_TTL:-604800}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      ADMIN_TELEGRAM_IDS: ${ADMIN_TELEGRAM_IDS:-}
     healthcheck:
       test:
         - CMD

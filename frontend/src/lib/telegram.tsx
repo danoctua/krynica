@@ -10,9 +10,11 @@ import {
   onMainButtonClick,
   openTelegramLink,
   retrieveLaunchParams,
+  retrieveRawInitData,
   setMainButtonParams,
   themeParams,
 } from "@telegram-apps/sdk-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
@@ -35,11 +37,28 @@ const TelegramContext = createContext<TelegramState>({
 export const useTelegram = () => useContext(TelegramContext);
 
 let started = false;
+let rawInitData = "";
+
+export function getTelegramInitData(): string {
+  if (!rawInitData && typeof window !== "undefined" && isTMA()) {
+    try {
+      rawInitData = retrieveRawInitData() ?? "";
+    } catch {
+      rawInitData = "";
+    }
+  }
+  return rawInitData;
+}
 
 function start() {
   if (started) return;
   started = true;
   init();
+  try {
+    rawInitData = retrieveRawInitData() ?? "";
+  } catch {
+    rawInitData = "";
+  }
   themeParams.mountSync.ifAvailable();
   const apply = () => {
     const root = document.documentElement;
@@ -58,6 +77,7 @@ export function TelegramProvider({ children }: { children: ReactNode }) {
   const [inTelegram, setInTelegram] = useState(false);
   const [word, setShareWord] = useState<string | null>(null);
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!isTMA()) return;
@@ -65,15 +85,23 @@ export function TelegramProvider({ children }: { children: ReactNode }) {
     // Detection needs the browser, so the first render is always the plain web one.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setInTelegram(true);
+    if (rawInitData) {
+      void queryClient.invalidateQueries({ queryKey: ["ai-credits"] });
+    }
 
     const encoded = retrieveLaunchParams().tgWebAppStartParam;
+    if (encoded === "admin" && window.location.pathname !== "/admin" && !sessionStorage.getItem("startapp")) {
+      sessionStorage.setItem("startapp", "admin");
+      router.replace("/admin");
+      return;
+    }
     const key = encoded ? normalize(decodeStartParam(encoded) ?? "") : null;
     // Open the linked word once; reloads and later navigation are left alone.
     if (key && window.location.pathname === "/" && !sessionStorage.getItem("startapp")) {
       sessionStorage.setItem("startapp", key);
       router.replace(wordPath(key));
     }
-  }, [router]);
+  }, [queryClient, router]);
 
   useEffect(() => {
     if (!inTelegram) return;
