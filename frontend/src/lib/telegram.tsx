@@ -19,9 +19,9 @@ import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { normalize, wordPath } from "./normalize";
-import { shareUrl } from "./site";
+import { shareUrl, TELEGRAM_URL } from "./site";
 import { t } from "./strings";
-import { decodeStartParam, themeVariables } from "./telegram-utils";
+import { decodeStartParam, telegramWordUrl, themeVariables } from "./telegram-utils";
 
 interface TelegramState {
   inTelegram: boolean;
@@ -112,8 +112,8 @@ export function TelegramProvider({ children }: { children: ReactNode }) {
     });
     if (!word) return;
     const off = onMainButtonClick.ifAvailable(() => {
-      const url = encodeURIComponent(shareUrl(wordPath(word)));
-      openTelegramLink.ifAvailable(`https://t.me/share/url?url=${url}`);
+      const target = telegramWordUrl(TELEGRAM_URL, word) ?? shareUrl(wordPath(word));
+      openTelegramLink.ifAvailable(`https://t.me/share/url?url=${encodeURIComponent(target)}`);
     });
     return () => {
       if (off[0]) off[1]();

@@ -56,14 +56,16 @@ export default function About() {
   return (
     <article className="flex max-w-[65ch] flex-col gap-8 pt-8 md:pt-10">
       <div className="flex flex-col gap-3">
-        <h1 className="text-[40px] leading-[1.05] font-medium tracking-[-0.03em]">{t.about}</h1>
+        <h1 className="font-display text-[40px] leading-[1.05] font-medium tracking-[-0.03em]">
+          {t.about}
+        </h1>
         <p className="text-base leading-[1.55]">
           Крыніца паказвае, ці ёсць слова ў афіцыйным і клясычным правапісах і з якіх слоўнікаў
           гэта вядома. Яна не ацэньвае мову, а збірае факты са слоўнікаў.
         </p>
       </div>
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium">Як вызначаецца статус</h2>
+        <h2 className="font-display text-lg font-medium">Як вызначаецца статус</h2>
         <ul className="flex flex-col">
           {RULES.map((rule) => (
             <li key={rule} className="border-t border-line py-3 text-base leading-[1.55]">
@@ -73,7 +75,7 @@ export default function About() {
         </ul>
       </section>
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium">Што захоўваецца</h2>
+        <h2 className="font-display text-lg font-medium">Што захоўваецца</h2>
         <ul className="flex flex-col">
           {STORED.map((line) => (
             <li key={line} className="border-t border-line py-3 text-base leading-[1.55]">
@@ -83,7 +85,7 @@ export default function About() {
         </ul>
       </section>
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium">{t.sources}</h2>
+        <h2 className="font-display text-lg font-medium">{t.sources}</h2>
         <ul className="flex flex-col">
           {SOURCES.map((source) => (
             <li key={source.name} className="flex flex-col gap-1 border-t border-line py-3">

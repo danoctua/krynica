@@ -54,6 +54,7 @@
 
   --font-sans: var(--font-plex), system-ui, sans-serif;
   --font-serif: var(--font-alegreya), Georgia, serif;
+  --font-display: var(--font-display), var(--font-alegreya), Georgia, serif;
 
   /* Three sizes below the headings; nothing under 14px. */
   --text-sm: 0.875rem;
@@ -66,6 +67,10 @@
 
 /* In the base layer, so utilities such as outline-none can override. */
 @layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
+
   body {
     background: var(--paper);
     color: var(--ink);

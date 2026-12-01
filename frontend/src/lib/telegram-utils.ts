@@ -34,12 +34,33 @@ export function themeVariables(params: object): {
   return { variables, scheme: background ? (isLight(background) ? "light" : "dark") : null };
 }
 
+/** Encode a word key into base64url (UTF-8) for Telegram `startapp`. */
+export function encodeStartParam(value: string): string {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 /** `startapp` carries the word key as base64url (UTF-8). */
 export function decodeStartParam(value: string): string | null {
   try {
     const binary = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
     const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
     return new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+/** Build a `t.me` Mini App link with `startapp=<encoded-word>` when configured. */
+export function telegramWordUrl(telegramBaseUrl: string, word: string): string | null {
+  const trimmed = telegramBaseUrl.trim();
+  if (!trimmed) return null;
+  try {
+    const url = new URL(trimmed);
+    url.searchParams.set("startapp", encodeStartParam(word));
+    return url.toString();
   } catch {
     return null;
   }

@@ -328,7 +328,9 @@ export default function AdminPage() {
   return (
     <div className="flex max-w-2xl flex-col gap-8 pt-6 md:pt-8">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-medium tracking-[-0.02em] text-ink">AI Quotas Admin</h1>
+        <h1 className="font-display text-2xl font-medium tracking-[-0.02em] text-ink">
+          AI Quotas Admin
+        </h1>
         <Link href="/" className="text-sm text-muted hover:text-ink">
           ← Back to search
         </Link>

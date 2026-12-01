@@ -12,7 +12,7 @@ import { t } from "@/lib/strings";
 import type { CheckResponse, Origin } from "@/lib/types";
 
 const SIZE = { width: 1200, height: 630 };
-const CONTENT_WIDTH = 1200 - 80 - 64;
+const CONTENT_WIDTH = 1200 - 144;
 const DOMAIN = "krynica.essentis.xyz";
 
 // Origins worth naming on a preview: where a word came from when no dictionary has it.
@@ -23,6 +23,7 @@ const fonts = Promise.all([
   font("IBMPlexSans-Regular.ttf"),
   font("IBMPlexSans-Medium.ttf"),
   font("Alegreya-Medium.ttf"),
+  font("SkarynaTitle.ttf"),
 ]);
 
 const COLORS = {
@@ -44,18 +45,18 @@ function Tag({ kind, label, size }: { kind: keyof typeof COLORS; label: string; 
       style={{
         display: "flex",
         alignItems: "center",
-        gap: size / 3,
-        height: 104,
-        padding: `0 ${size * 0.83}px 0 ${size * 0.66}px`,
-        borderRadius: 12,
+        gap: Math.round(size * 0.35),
+        height: 68,
+        padding: "0 26px",
+        borderRadius: 10,
         border: `2px solid ${colors.border}`,
         background: colors.background,
         color: colors.color,
       }}
     >
       <svg
-        width={size - (kind === "ai" ? 8 : 4)}
-        height={size - (kind === "ai" ? 8 : 4)}
+        width={size - 2}
+        height={size - 2}
         viewBox="0 0 24 24"
         fill="none"
         stroke={colors.color}
@@ -75,10 +76,10 @@ function ems(word: string): number {
   return [...word].reduce((sum, letter) => sum + ("жшщмфюы".includes(letter) ? 0.82 : 0.54), 0);
 }
 
-/** The largest size, up to 220px, at which the headword (and its suggestion) fit. */
+/** The largest size, up to 156px, at which the headword (and its suggestion) fit. */
 function wordSize(word: string, suggestion: string | null): number {
-  const beside = suggestion ? 120 + ems(suggestion) * 80 : 0;
-  return Math.max(24, Math.min(220, Math.floor((CONTENT_WIDTH - beside) / ems(word))));
+  const beside = suggestion ? 96 + ems(suggestion) * 60 : 0;
+  return Math.max(28, Math.min(156, Math.floor((CONTENT_WIDTH - beside) / ems(word))));
 }
 
 function Picture({ word, data }: { word: string; data: CheckResponse | null }) {
@@ -93,10 +94,9 @@ function Picture({ word, data }: { word: string; data: CheckResponse | null }) {
       ? data.ai_cached?.suggestion
       : null;
   const shown = word.replaceAll("'", "ʼ");
-  const stacked = Boolean(arrow) && wordSize(shown, arrow ?? null) < 120;
+  const stacked = Boolean(arrow) && wordSize(shown, arrow ?? null) < 96;
   const size = wordSize(shown, stacked ? null : (arrow ?? null));
-  // Three tags have to share the width.
-  const tagSize = named ? 42 : 48;
+  const tagSize = named ? 30 : 34;
 
   return (
     <div
@@ -105,58 +105,76 @@ function Picture({ word, data }: { word: string; data: CheckResponse | null }) {
         height: "100%",
         display: "flex",
         flexDirection: "column",
+        alignItems: "center",
         justifyContent: "space-between",
-        padding: "52px 64px 64px 80px",
+        padding: "52px 72px",
         background: "#1a1714",
         color: "#ece4d7",
         fontFamily: "Plex",
       }}
     >
-      <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 6 }}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-          <svg width="30" height="30" viewBox="0 0 21 21" fill="#e08a5c">
+          <svg width="28" height="28" viewBox="0 0 21 21" fill="#e08a5c">
             <rect x="7.7" y="0.7" width="5.6" height="5.6" rx="0.6" />
             <rect x="0.7" y="7.7" width="5.6" height="5.6" rx="0.6" />
             <rect x="14.7" y="7.7" width="5.6" height="5.6" rx="0.6" />
             <rect x="7.7" y="14.7" width="5.6" height="5.6" rx="0.6" />
           </svg>
-          <span style={{ fontSize: 32, fontWeight: 500, letterSpacing: "-0.01em" }}>
+          <span
+            style={{
+              fontFamily: "Skaryna",
+              fontSize: 32,
+              fontWeight: 400,
+              letterSpacing: "-0.01em",
+            }}
+          >
             {t.brand}
           </span>
         </div>
-        <span style={{ fontSize: 24, color: "#a89c8c" }}>{DOMAIN}</span>
+        <span style={{ fontSize: 20, color: "#a89c8c" }}>{DOMAIN}</span>
       </div>
 
       <div
         style={{
           display: "flex",
           flexDirection: stacked ? "column" : "row",
-          alignItems: stacked ? "flex-start" : "baseline",
-          gap: stacked ? 16 : 36,
+          alignItems: stacked ? "center" : "baseline",
+          justifyContent: "center",
+          gap: stacked ? 12 : 28,
         }}
       >
         <span
           style={{
             fontFamily: "Alegreya",
             fontSize: size,
-            lineHeight: 0.9,
+            lineHeight: 0.95,
             fontWeight: 500,
             letterSpacing: "-0.03em",
+            textAlign: "center",
           }}
         >
           {shown}
         </span>
         {arrow && (
-          <div style={{ display: "flex", alignItems: "baseline", gap: 16 }}>
-            <span style={{ fontSize: 48, color: "#a89c8c" }}>→</span>
-            <span style={{ fontFamily: "Alegreya", fontSize: 80, fontWeight: 500 }}>
+          <div style={{ display: "flex", alignItems: "baseline", gap: 14 }}>
+            <span style={{ fontSize: 40, color: "#a89c8c" }}>→</span>
+            <span style={{ fontFamily: "Alegreya", fontSize: 60, fontWeight: 500 }}>
               {arrow.replaceAll("'", "ʼ")}
             </span>
           </div>
         )}
       </div>
 
-      <div style={{ display: "flex", gap: 20, height: 104, alignItems: "center" }}>
+      <div
+        style={{
+          display: "flex",
+          gap: 16,
+          height: 68,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
         {(found || missing) &&
           (["official", "classical"] as const).map((standard) => (
             <Tag
@@ -167,7 +185,7 @@ function Picture({ word, data }: { word: string; data: CheckResponse | null }) {
             />
           ))}
         {named && <Tag kind="ai" label={named} size={tagSize} />}
-        {russian && <span style={{ fontSize: 48, color: "#a89c8c" }}>па-руску</span>}
+        {russian && <span style={{ fontSize: 36, color: "#a89c8c" }}>па-руску</span>}
       </div>
     </div>
   );
@@ -184,13 +202,14 @@ export async function GET(_request: Request, context: { params: Promise<{ key: s
     // Draw the word alone rather than fail the preview; such an image is never cached.
   }
 
-  const [regular, medium, serif] = await fonts;
+  const [regular, medium, serif, display] = await fonts;
   return new ImageResponse(<Picture word={word} data={data} />, {
     ...SIZE,
     fonts: [
       { name: "Plex", data: regular, weight: 400, style: "normal" },
       { name: "Plex", data: medium, weight: 500, style: "normal" },
       { name: "Alegreya", data: serif, weight: 500, style: "normal" },
+      { name: "Skaryna", data: display, weight: 400, style: "normal" },
     ],
     headers: {
       "Cache-Control":

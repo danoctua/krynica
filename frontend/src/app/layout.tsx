@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Alegreya, IBM_Plex_Sans } from "next/font/google";
+import localFont from "next/font/local";
 
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -22,6 +23,12 @@ const alegreya = Alegreya({
   subsets: ["cyrillic", "latin"],
 });
 
+const skaryna = localFont({
+  src: "../../assets/fonts/SkarynaTitle.ttf",
+  variable: "--font-display",
+  display: "swap",
+});
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL || "http://localhost:3000"),
   title: { default: t.siteName, template: `%s · ${t.siteName}` },
@@ -32,7 +39,10 @@ export const viewport: Viewport = { themeColor: "#1a1714" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="be" className={`${plex.variable} ${alegreya.variable} antialiased`}>
+    <html
+      lang="be"
+      className={`${plex.variable} ${alegreya.variable} ${skaryna.variable} antialiased`}
+    >
       <body className="font-sans">
         <Providers>
           <div className="mx-auto flex min-h-dvh w-full max-w-[1000px] flex-col px-4 md:px-5">
