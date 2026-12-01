@@ -13,7 +13,7 @@ jobs:
         image: postgres:16-alpine
         env:
           POSTGRES_USER: krynica
-          POSTGRES_PASSWORD: krynica
+          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
           POSTGRES_DB: krynica
         ports:
           - 5432:5432
@@ -43,6 +43,9 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check
       - run: uv run pytest
+        env:
+          TEST_DATABASE_URL: postgresql+asyncpg://krynica:${{ secrets.POSTGRES_PASSWORD }}@localhost:5432/krynica_test
+          IP_HASH_SECRET: ${{ secrets.IP_HASH_SECRET }}
 
   # The end-to-end tests are run locally (pnpm test:e2e).
   frontend:

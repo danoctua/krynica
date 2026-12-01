@@ -177,7 +177,7 @@ async def test_health(client):
 
 
 async def test_health_without_database():
-    app = create_app(make_settings("postgresql+asyncpg://x:y@127.0.0.1:1/none"), ai_client=None)
+    app = create_app(make_settings("postgresql+asyncpg://127.0.0.1:1/none"), ai_client=None)
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         assert (await client.get("/health")).status_code == 503

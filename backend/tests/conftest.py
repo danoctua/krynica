@@ -14,9 +14,13 @@ from etl.__main__ import SAMPLE_INPUTS
 from etl.load import asyncpg_dsn, load
 
 BACKEND = Path(__file__).resolve().parent.parent
-TEST_DATABASE_URL = os.environ.get(
-    "TEST_DATABASE_URL", "postgresql+asyncpg://krynica:krynica@localhost:5432/krynica_test"
-)
+
+
+def _require_env(name: str) -> str:
+    value = os.environ.get(name, "").strip()
+    if not value:
+        raise RuntimeError(f"{name} must be set")
+    return value
 
 
 def migrate(url: str) -> None:
@@ -30,7 +34,8 @@ def migrate(url: str) -> None:
 @pytest.fixture(scope="session")
 async def database() -> str:
     """A freshly migrated database holding the sample dataset."""
-    server, name = asyncpg_dsn(TEST_DATABASE_URL).rsplit("/", 1)
+    test_database_url = _require_env("TEST_DATABASE_URL")
+    server, name = asyncpg_dsn(test_database_url).rsplit("/", 1)
     assert name.endswith("_test"), "tests drop their database: its name must end in _test"
     admin = await asyncpg.connect(f"{server}/postgres")
     try:
@@ -38,9 +43,9 @@ async def database() -> str:
         await admin.execute(f'CREATE DATABASE "{name}"')
     finally:
         await admin.close()
-    await asyncio.to_thread(migrate, TEST_DATABASE_URL)
-    await load(TEST_DATABASE_URL, SAMPLE_INPUTS, sample=True)
-    return TEST_DATABASE_URL
+    await asyncio.to_thread(migrate, test_database_url)
+    await load(test_database_url, SAMPLE_INPUTS, sample=True)
+    return test_database_url
 
 
 @pytest.fixture(scope="session")
@@ -61,6 +66,8 @@ def make_settings(database: str, **overrides) -> Settings:
         "http_cache_enabled": False,
         "allowed_origins": "http://localhost:3000",
     }
+    if "ip_hash_secret" not in overrides:
+        values["ip_hash_secret"] = _require_env("IP_HASH_SECRET")
     return Settings(_env_file=None, **(values | overrides))
 
 

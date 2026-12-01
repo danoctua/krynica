@@ -13,7 +13,7 @@ compose.yaml  the whole stack on one machine
 frontend/     Next.js 16: search, /w/[word], /og/[key], Telegram
 backend/      FastAPI + PostgreSQL 16 (Docker): /api/check, /api/ai-analyze, /health
   etl/        builds the dictionary database from pinned sources
-deploy/       production: Compose with published images, proxy and tunnel
+deploy/       production: Compose with published images and Caddy proxy
 ```
 
 ## Run with Docker
@@ -47,8 +47,11 @@ docker compose down                    # stop; the data is kept
 docker compose down -v                 # stop and delete the data
 ```
 
-**Settings** are optional locally: copy [backend/.env.example](backend/.env.example) to
-`backend/.env`, edit it and run `docker compose up -d` again.
+**Settings** are required before the first run: copy
+[backend/.env.example](backend/.env.example) to `backend/.env` and fill in
+`POSTGRES_PASSWORD` (letters and digits only, e.g. `openssl rand -hex 24`) and
+`IP_HASH_SECRET` (`openssl rand -hex 32`). Fill in `DATABASE_URL` as well if running `uv`
+directly outside Compose.
 
 **AI analysis** needs `GEMINI_API_KEY` in `backend/.env`. To try the interface without a
 key or any cost:
@@ -104,8 +107,12 @@ this way once, which records new checksums.
 
 ## Tests
 
+Backend tests require `TEST_DATABASE_URL` (database name must end in `_test`) and
+`IP_HASH_SECRET`. In GitHub Actions, `POSTGRES_PASSWORD` and `IP_HASH_SECRET` come from
+repository secrets.
+
 ```sh
-cd backend  && uv run pytest && uv run ruff check     # needs the db service
+cd backend  && TEST_DATABASE_URL="postgresql+asyncpg://krynica:<password>@localhost:5432/krynica_test" IP_HASH_SECRET="<secret>" uv run pytest && uv run ruff check     # needs the db service
 cd frontend && pnpm lint && pnpm test && pnpm build
 cd frontend && pnpm exec playwright install chromium  # once
 cd frontend && pnpm test:e2e
@@ -123,7 +130,7 @@ fake AI answers, build the frontend, serve it on port 3100 and drive it in Chrom
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `DATABASE_URL` | local compose database | SQLAlchemy asyncpg URL |
+| `DATABASE_URL` | **required** | SQLAlchemy asyncpg URL (Compose builds it from `POSTGRES_PASSWORD`) |
 | `ALLOWED_ORIGINS` | `http://localhost:3000` | CORS origins, comma-separated |
 | `GEMINI_API_KEY` | empty | AI analysis answers 503 without it |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | |
@@ -132,12 +139,12 @@ fake AI answers, build the frontend, serve it on port 3100 and drive it in Chrom
 | `AI_GLOBAL_PER_DAY` | `500` | uncached AI calls in total per UTC day |
 | `POPULAR_SIZE`, `POPULAR_DAYS`, `POPULAR_MIN_VISITORS` | `5`, `7`, `3` | popular searches: top N of the last D days, each from at least this many visitors |
 | `HITS_PER_HOUR` | `60` | search reports accepted per visitor per hour |
-| `IP_HASH_SECRET` | empty | salt for hashed IPs. **Required in production**: without it every IPv4 hash can be reversed by trying all addresses (`openssl rand -hex 32`) |
+| `IP_HASH_SECRET` | **required** | salt for hashed IPs (`openssl rand -hex 32`) |
 | `HTTP_CACHE_ENABLED` | `false` | `Cache-Control` on dictionary answers |
 | `HTTP_CACHE_TTL` | `604800` | seconds |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1` | proxies trusted for the client IP; fixed in production |
 | `PROMPT_VERSION` | `v1` | change to discard cached AI answers |
-| `POSTGRES_PASSWORD` | `krynica` | Compose only |
+| `POSTGRES_PASSWORD` | **required** | Compose only; letters and digits only (`openssl rand -hex 24`) |
 | `DB_PORT`, `API_PORT` | `5432`, `8000` | Compose only, bound to 127.0.0.1 |
 | `WEB_PORT` | `3000` | root `compose.yaml` only; set it in the shell |
 | `GEMINI_TIMEOUT`, `AI_MAX_CONCURRENCY` | `20`, `4` | seconds per AI call; calls at once per worker |
@@ -172,12 +179,13 @@ One server runs everything. GitHub Actions builds the images and the server only
 ```
 push to main -> Run tests -> Publish images (ghcr.io) -> on the server: make deploy
 
-visitor -> Cloudflare (HTTPS) -> tunnel -> caddy -> /api/*, /health: api -> db
-                                                 -> everything else: web
+visitor -> Cloudflare (HTTPS) -> caddy (:80) -> /api/*, /health: api -> db
+                                               -> everything else: web
 ```
 
-The server needs no certificate and no open web ports. The settings are in `deploy/.env`,
-described in [deploy/.env.example](deploy/.env.example).
+Cloudflare terminates HTTPS (no certificate is needed on the server) and port 80 is exposed
+for Caddy. The settings are in `deploy/.env`, described in
+[deploy/.env.example](deploy/.env.example).
 
 ### Once
 
@@ -189,23 +197,25 @@ described in [deploy/.env.example](deploy/.env.example).
    again.
 2. **Server**: Linux, x86-64, 2 vCPU and 4 GB (a dictionary load needs about 1.5 GB free
    memory, the database about 2 GB of disk while reloading). Install `git`, `make` and Docker
-   Engine 25 or later with the Compose plugin. Only SSH has to be reachable from outside.
-3. **Access** (for a private repository): give the server a read-only deploy key and clone
-   the repository. Log in to the registry with a classic token that has only `read:packages`:
+   Engine 25 or later with the Compose plugin. SSH and port 80 must be reachable from outside
+   (port 80 can optionally be restricted to Cloudflare IP ranges).
+3. **Code**: clone the repository on the server. It and its images are public, so no key or
+   registry login is needed:
    ```sh
-   docker login ghcr.io -u <github user>
+   git clone https://github.com/danoctua/krynica.git && cd krynica
    ```
-4. **Cloudflare**: under Zero Trust, create a tunnel and copy its token. Add a public
-   hostname `krynica.essentis.xyz` with the service `http://caddy:80`; Cloudflare creates the
-   DNS record. Turn on *Always Use HTTPS* for the zone, or with a redirect rule for this
-   name only.
+4. **Cloudflare**: create a proxied (orange-cloud) `A` record for `krynica.essentis.xyz`
+   pointing to the server's IP address. Set SSL/TLS encryption mode to **Flexible** (or add
+   a Configuration Rule for `krynica.essentis.xyz` → Flexible so Cloudflare connects to the
+   origin over HTTP port 80). Turn on *Always Use HTTPS* for the zone, or with a redirect
+   rule for this name only.
 5. **Settings**, in the repository on the server:
    ```sh
    cp deploy/.env.example deploy/.env && chmod 600 deploy/.env
    ```
    Fill in `POSTGRES_PASSWORD` (before the first start: the database keeps it),
-   `IP_HASH_SECRET`, `TUNNEL_TOKEN` and `GEMINI_API_KEY`. If the repository belongs to
-   another GitHub owner than the default, set `IMAGE_REGISTRY`.
+   `IP_HASH_SECRET` and `GEMINI_API_KEY`. If the repository belongs to another GitHub owner
+   than the default, set `IMAGE_REGISTRY`.
 6. **Start and load**:
    ```sh
    make deploy

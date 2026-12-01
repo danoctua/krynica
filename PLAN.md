@@ -162,7 +162,7 @@ krynica/
 
    | Field | Default |
    |---|---|
-   | `DATABASE_URL` | `postgresql+asyncpg://krynica:krynica@localhost:5432/krynica` |
+   | `DATABASE_URL` | required |
    | `ALLOWED_ORIGINS` | `http://localhost:3000` (comma-separated) |
    | `GEMINI_API_KEY` | empty; the AI endpoint returns 503 when unset |
    | `GEMINI_MODEL` | `gemini-3.8-flash` |

@@ -3,12 +3,21 @@
 set -eu
 cd "$(dirname "$0")/../../backend"
 
+if [ -f .env ]; then
+  set -a
+  . ./.env
+  set +a
+fi
+
+: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in backend/.env or environment}"
+: "${IP_HASH_SECRET:?set IP_HASH_SECRET in backend/.env or environment}"
+
 DB=krynica_e2e
 docker compose up -d --wait db
 docker compose exec -T db psql -q -U krynica -d postgres \
   -c "DROP DATABASE IF EXISTS $DB WITH (FORCE)" -c "CREATE DATABASE $DB"
 
-export DATABASE_URL="postgresql+asyncpg://krynica:krynica@localhost:${DB_PORT:-5432}/$DB"
+export DATABASE_URL="postgresql+asyncpg://krynica:${POSTGRES_PASSWORD}@localhost:${DB_PORT:-5432}/$DB"
 uv run alembic upgrade head
 uv run python -m etl --sample
 

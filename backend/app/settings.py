@@ -1,12 +1,13 @@
 from functools import lru_cache
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", case_sensitive=False)
 
-    database_url: str = "postgresql+asyncpg://krynica:krynica@localhost:5432/krynica"
+    database_url: str = Field(min_length=1)
     allowed_origins: str = "http://localhost:3000"
 
     gemini_api_key: str = ""
@@ -20,7 +21,7 @@ class Settings(BaseSettings):
     ai_credits_per_week: int = 10
     ai_global_per_day: int = 500
     ai_max_concurrency: int = 4
-    ip_hash_secret: str = ""
+    ip_hash_secret: str = Field(min_length=1)
 
     # Popular searches: the top N of the last D days, each reported by enough visitors.
     popular_size: int = 5
