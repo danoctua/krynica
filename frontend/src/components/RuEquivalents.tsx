@@ -21,8 +21,7 @@ export function RuEquivalents({
   actions?: React.ReactNode;
 }) {
   const Title = primary ? "h1" : "h2";
-  const order: Standard[] =
-    mode === "classical" ? ["classical", "official"] : ["official", "classical"];
+  const standards: Standard[] = mode === "all" ? ["official", "classical"] : [mode];
   return (
     <motion.article
       variants={card}
@@ -40,8 +39,10 @@ export function RuEquivalents({
         </Title>
         <p className="text-sm leading-normal text-muted md:text-base">{t.russianWord}</p>
       </motion.div>
-      <div className="grid gap-[22px] md:grid-cols-2 md:gap-12">
-        {order.map((standard) => (
+      <div
+        className={`grid gap-[22px] ${standards.length === 2 ? "md:grid-cols-2 md:gap-12" : ""}`}
+      >
+        {standards.map((standard) => (
           <motion.section
             key={standard}
             variants={item}

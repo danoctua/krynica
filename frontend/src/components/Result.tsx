@@ -4,14 +4,22 @@ import { useState } from "react";
 
 import type { CheckResponse, Mode } from "@/lib/types";
 
-import { AiCreditsNote, AiPanel, AiTrigger } from "./AiPanel";
+import { AiPanel, AiTrigger } from "./AiPanel";
 import { NotFoundCard } from "./NotFoundCard";
 import { RuEquivalents } from "./RuEquivalents";
 import { ShareButton } from "./ShareButton";
 import { WordCard } from "./WordCard";
 
 /** Everything shown for one checked word. */
-export function Result({ data, mode }: { data: CheckResponse; mode: Mode }) {
+export function Result({
+  data,
+  mode,
+  onSwitchMode,
+}: {
+  data: CheckResponse;
+  mode: Mode;
+  onSwitchMode?: (mode: Mode) => void;
+}) {
   const [aiOpen, setAiOpen] = useState(false);
   const cached = data.ai_cached !== null;
 
@@ -19,10 +27,9 @@ export function Result({ data, mode }: { data: CheckResponse; mode: Mode }) {
   const actions = (
     <div className="order-4 flex flex-col gap-3 pt-1" data-testid="ai-action">
       <div className="flex flex-wrap items-center gap-2.5">
-        <ShareButton word={data.key} />
+        <ShareButton word={data.key} mode={mode} />
         {!aiOpen && <AiTrigger onClick={() => setAiOpen(true)} cached={cached} />}
       </div>
-      {!aiOpen && <AiCreditsNote cached={cached} />}
       {aiOpen && (
         <AiPanel
           word={data.key}
@@ -46,6 +53,7 @@ export function Result({ data, mode }: { data: CheckResponse; mode: Mode }) {
           mode={mode}
           primary
           actions={actions}
+          onSwitchMode={onSwitchMode}
         />
       )}
       {extraBe.map((result) => (
@@ -54,6 +62,7 @@ export function Result({ data, mode }: { data: CheckResponse; mode: Mode }) {
           result={result}
           mode={mode}
           primary={false}
+          onSwitchMode={onSwitchMode}
         />
       ))}
       {data.ru && (

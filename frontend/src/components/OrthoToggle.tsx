@@ -25,7 +25,7 @@ export function OrthoToggle({ value, onChange }: { value: Mode; onChange: (mode:
       role="radiogroup"
       aria-label={t.orthography}
       onKeyDown={onKeyDown}
-      className="flex rounded-control border border-line p-[3px]"
+      className="inline-flex rounded-control border border-line bg-raised p-0.5 text-xs"
     >
       {MODES.map((mode, index) => {
         const checked = mode === value;
@@ -40,8 +40,7 @@ export function OrthoToggle({ value, onChange }: { value: Mode; onChange: (mode:
             aria-checked={checked}
             tabIndex={checked ? 0 : -1}
             onClick={() => onChange(mode)}
-            // The pseudo-element stretches the tap target to 44px.
-            className={`relative h-[38px] flex-1 rounded text-sm font-medium after:absolute after:inset-x-0 after:-inset-y-[3px] md:h-[52px] ${
+            className={`relative h-9 rounded-[4px] px-3 font-medium transition-colors ${
               checked ? "text-ink" : "text-muted hover:text-ink"
             }`}
           >
@@ -50,7 +49,7 @@ export function OrthoToggle({ value, onChange }: { value: Mode; onChange: (mode:
                 layoutId="ortho-highlight"
                 aria-hidden="true"
                 transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
-                className="absolute inset-0 rounded bg-line"
+                className="absolute inset-0 rounded-[4px] bg-paper"
               />
             )}
             <span className="relative">{t.modes[mode]}</span>

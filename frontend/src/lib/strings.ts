@@ -10,7 +10,13 @@ export const t = {
   about: "Пра праект",
   telegram: "Telegram",
   modes: { all: "Усе", official: "Афіцыйны", classical: "Клясычны" },
+  settings: "Налады",
   orthography: "Правапіс",
+  onlyInOther: {
+    official: "Ёсць у афіцыйным правапісе.",
+    classical: "Ёсць у клясычным правапісе.",
+  },
+  showOtherStandard: "Паказаць",
   word: "Слова",
   placeholder: "Напрыклад, ровар",
   clear: "Ачысціць",
@@ -102,6 +108,14 @@ export const t = {
   aiCreditsLeft: (left: number, limit: number) => `Засталося ${left} з ${limit} на гэтым тыдні`,
   aiNoCredits: "Разборы на гэты тыдзень скончыліся. Новыя будуць у панядзелак.",
   aiFree: "Гатовы разбор, у ліміт не лічыцца",
+  aiCreditsTitle: "Запыты да ШІ",
+  aiCreditsPopupSummary: (remaining: number, limit: number) =>
+    `Засталося ${remaining} з ${limit} на гэты тыдзень.`,
+  aiCreditsPopupExhausted: (limit: number) =>
+    `Ліміт на гэты тыдзень вычарпаны (0 з ${limit}).`,
+  aiCreditsPopupExplain:
+    "Кожны новы разбор слова або праверка тэксту з ШІ каштуе 1 запыт. Гатовыя разборы слоў не расходуюць ліміт.",
+  aiCreditsResetLabel: "Абнаўленне",
   origin: {
     belarusian: "беларускае слова",
     polonism: "паланізм",

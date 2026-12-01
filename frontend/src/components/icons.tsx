@@ -74,6 +74,15 @@ export const CrossIcon = (props: IconProps) => (
   </Svg>
 );
 
+export const SlidersIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M4 6h16M4 12h16M4 18h16" />
+    <circle cx="9" cy="6" r="1.5" fill="currentColor" />
+    <circle cx="15" cy="12" r="1.5" fill="currentColor" />
+    <circle cx="10" cy="18" r="1.5" fill="currentColor" />
+  </Svg>
+);
+
 /** The tick draws itself in. */
 export function CheckIcon({ size = 18 }: IconProps) {
   const reduced = useReducedMotion();

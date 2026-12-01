@@ -7,9 +7,10 @@ import { ImageResponse } from "next/og";
 
 import { checkWord } from "@/lib/api";
 import { CACHE_TTL, cacheEnabled, fetchOpts } from "@/lib/cache";
+import { parseMode } from "@/lib/mode";
 import { normalize, safeDecode } from "@/lib/normalize";
 import { t } from "@/lib/strings";
-import type { CheckResponse, Origin } from "@/lib/types";
+import type { CheckResponse, Mode, Origin, Standard } from "@/lib/types";
 
 const SIZE = { width: 1200, height: 630 };
 const CONTENT_WIDTH = 1200 - 144;
@@ -82,14 +83,17 @@ function wordSize(word: string, suggestion: string | null): number {
   return Math.max(28, Math.min(156, Math.floor((CONTENT_WIDTH - beside) / ems(word))));
 }
 
-function Picture({ word, data }: { word: string; data: CheckResponse | null }) {
+function Picture({ word, data, mode }: { word: string; data: CheckResponse | null; mode: Mode }) {
   const found = data !== null && data.be.length > 0;
   const russian = data !== null && !found && data.ru !== null;
   const missing = data !== null && !found && !russian;
   const origin = missing ? data.ai_cached?.likely_origin : undefined;
   const named = origin && NAMED_ORIGINS.includes(origin) ? t.origin[origin] : null;
+  const standards: Standard[] = mode === "all" ? ["official", "classical"] : [mode];
   const arrow = russian
-    ? (data.ru!.official[0] ?? data.ru!.classical[0])?.key
+    ? (mode === "all"
+        ? (data.ru!.official[0] ?? data.ru!.classical[0])?.key
+        : data.ru![mode][0]?.key) ?? null
     : missing
       ? data.ai_cached?.suggestion
       : null;
@@ -176,7 +180,7 @@ function Picture({ word, data }: { word: string; data: CheckResponse | null }) {
         }}
       >
         {(found || missing) &&
-          (["official", "classical"] as const).map((standard) => (
+          standards.map((standard) => (
             <Tag
               key={standard}
               kind={data!.be.some((r) => r[standard].status === "yes") ? "yes" : "no"}
@@ -191,19 +195,20 @@ function Picture({ word, data }: { word: string; data: CheckResponse | null }) {
   );
 }
 
-export async function GET(_request: Request, context: { params: Promise<{ key: string }> }) {
+export async function GET(request: Request, context: { params: Promise<{ key: string }> }) {
   const word = normalize(safeDecode((await context.params).key));
   if (!word) return new Response("Not found", { status: 404 });
+  const mode = parseMode(new URL(request.url).searchParams.get("mode")) ?? "all";
 
   let data: CheckResponse | null = null;
   try {
-    data = await checkWord(word, "all", fetchOpts());
+    data = await checkWord(word, mode, fetchOpts());
   } catch {
     // Draw the word alone rather than fail the preview; such an image is never cached.
   }
 
   const [regular, medium, serif, display] = await fonts;
-  return new ImageResponse(<Picture word={word} data={data} />, {
+  return new ImageResponse(<Picture word={word} data={data} mode={mode} />, {
     ...SIZE,
     fonts: [
       { name: "Plex", data: regular, weight: 400, style: "normal" },

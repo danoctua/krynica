@@ -25,22 +25,6 @@ export function useCredits(): Credits | null {
   return query.data ?? null;
 }
 
-export function AiCreditsNote({ cached }: { cached: boolean }) {
-  const credits = useCredits();
-  if (credits?.enabled !== true) return null;
-  const spent = credits.remaining === 0 && !cached;
-  const note = cached
-    ? t.aiFree
-    : spent
-      ? t.aiNoCredits
-      : t.aiCreditsLeft(credits.remaining, credits.limit);
-  return (
-    <p data-testid="ai-credits" className="text-xs text-muted">
-      {note}
-    </p>
-  );
-}
-
 export function AiTrigger({
   onClick,
   cached,
@@ -59,6 +43,7 @@ export function AiTrigger({
       type="button"
       onClick={onClick}
       disabled={spent}
+      title={spent ? t.aiNoCredits : undefined}
       data-testid="ai-trigger"
       className={`inline-flex h-11 items-center justify-center gap-2 rounded-control border border-ai-border bg-ai-bg px-4 text-sm font-medium text-ai-fg hover:brightness-110 disabled:border-line disabled:bg-paper disabled:text-muted disabled:hover:brightness-100 ${className ?? ""}`}
     >

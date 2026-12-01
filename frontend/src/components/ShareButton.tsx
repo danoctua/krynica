@@ -6,10 +6,11 @@ import { wordPath } from "@/lib/normalize";
 import { shareUrl } from "@/lib/site";
 import { t } from "@/lib/strings";
 import { useTelegram } from "@/lib/telegram";
+import type { Mode } from "@/lib/types";
 
 import { ShareIcon } from "./icons";
 
-export function ShareButton({ word }: { word: string }) {
+export function ShareButton({ word, mode = "all" }: { word: string; mode?: Mode }) {
   const [copied, setCopied] = useState(false);
   const { inTelegram } = useTelegram();
 
@@ -23,7 +24,7 @@ export function ShareButton({ word }: { word: string }) {
   if (inTelegram) return null;
 
   async function share() {
-    const url = shareUrl(wordPath(word));
+    const url = shareUrl(wordPath(word, mode));
     // The system share sheet on touch devices, the clipboard elsewhere.
     if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
       await navigator.share({ title: word, url }).catch(() => undefined);

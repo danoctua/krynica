@@ -1,6 +1,8 @@
 // A port of backend/app/core/normalize.py. Both are tested against
 // backend/tests/normalize_vectors.json, so change them together.
 
+import type { Mode } from "./types.ts";
+
 const MAX_WORD = 48;
 const STRESS_MARKS = /[̀́­]/g;
 const APOSTROPHES = /['’‘ʼʹ`´]/g;
@@ -35,8 +37,12 @@ export function loose(key: string): string {
   return key.replaceAll("ё", "е");
 }
 
-export function wordPath(key: string): string {
-  return `/w/${encodeURIComponent(key)}`;
+export function wordPath(key: string, mode?: Mode): string {
+  const base = `/w/${encodeURIComponent(key)}`;
+  if (mode === "official" || mode === "classical") {
+    return `${base}?mode=${mode}`;
+  }
+  return base;
 }
 
 export function safeDecode(value: string): string {

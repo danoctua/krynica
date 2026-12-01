@@ -39,18 +39,26 @@ export function WordCard({
   mode,
   primary,
   actions,
+  onSwitchMode,
 }: {
   result: BeResult;
   mode: Mode;
   primary: boolean;
   actions?: React.ReactNode;
+  onSwitchMode?: (mode: Mode) => void;
 }) {
   const Title = primary ? "h1" : "h2";
   const line = subline(result);
   const forms = shownForms(result, mode);
-  const missing = (["official", "classical"] as const).filter(
+  const standards: Standard[] = mode === "all" ? ["official", "classical"] : [mode];
+  const missing = standards.filter(
     (standard) => result[standard].status === "yes" && !result[standard].form_found,
   );
+  const other: Standard | null =
+    mode === "all" ? null : mode === "official" ? "classical" : "official";
+  const onlyInOther =
+    other !== null && result[mode as Standard].status !== "yes" && result[other].status === "yes";
+
   return (
     <motion.article
       variants={card}
@@ -84,13 +92,28 @@ export function WordCard({
           )}
         </motion.div>
         <div className="order-2 flex flex-col gap-1.5">
-          <StatusRow standard="official" status={result.official.status} />
-          <StatusRow standard="classical" status={result.classical.status} />
+          {standards.map((standard) => (
+            <StatusRow key={standard} standard={standard} status={result[standard].status} />
+          ))}
           {missing.map((standard) => (
             <p key={standard} className="text-sm text-muted">
               {t.formMissing[standard](result.matched_form ?? "")}
             </p>
           ))}
+          {onlyInOther && other && (
+            <div className="mt-1 flex items-center justify-between gap-3 rounded-control border border-line bg-paper/60 px-3.5 py-2.5 text-sm">
+              <span className="text-muted">{t.onlyInOther[other]}</span>
+              {onSwitchMode && (
+                <button
+                  type="button"
+                  onClick={() => onSwitchMode(other)}
+                  className="shrink-0 font-medium text-rust hover:text-rust-hover"
+                >
+                  {t.showOtherStandard}
+                </button>
+              )}
+            </div>
+          )}
         </div>
         {result.bridge && (
           <div className="order-3">

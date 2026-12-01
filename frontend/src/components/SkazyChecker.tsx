@@ -1,10 +1,12 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useState } from "react";
 
 import { aiCheckText, ApiError, scanText } from "@/lib/api";
+import { writeModeCookieClient } from "@/lib/mode";
 import { wordPath } from "@/lib/normalize";
 import { t } from "@/lib/strings";
 import type {
@@ -18,8 +20,8 @@ import type {
   TextToken,
 } from "@/lib/types";
 
-import { AiCreditsNote, useCredits } from "./AiPanel";
-import { SparkleIcon } from "./icons";
+import { useCredits } from "./AiPanel";
+import { SlidersIcon, SparkleIcon } from "./icons";
 
 const MAX_CHARS = 1000;
 
@@ -59,11 +61,11 @@ function errorText(err: Error): string {
   return t.loadFailed;
 }
 
-export function SkazyChecker() {
+export function SkazyChecker({ initialStandard = "official" }: { initialStandard?: Standard }) {
   const queryClient = useQueryClient();
   const credits = useCredits();
   const [text, setText] = useState("");
-  const [standard, setStandard] = useState<Standard>("official");
+  const [standard, setStandard] = useState<Standard>(initialStandard);
   const [scanResult, setScanResult] = useState<TextScanResponse | null>(null);
   const [selectedTokenIndex, setSelectedTokenIndex] = useState<number | null>(null);
   const [aiResult, setAiResult] = useState<TextAiResponse | null>(null);
@@ -150,7 +152,8 @@ export function SkazyChecker() {
             onClick={() => setSettingsOpen((prev) => !prev)}
             className="inline-flex items-center gap-2 rounded-control border border-line bg-paper px-3 py-1.5 text-xs font-medium text-ink hover:border-line-strong"
           >
-            <span>Налады</span>
+            <SlidersIcon size={14} />
+            <span>{t.settings}</span>
             <span className="text-muted">· {t.modes[standard]}</span>
             <span className="text-muted" aria-hidden="true">
               {settingsOpen ? "▴" : "▾"}
@@ -161,72 +164,84 @@ export function SkazyChecker() {
           </span>
         </div>
 
-        {settingsOpen && (
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-control border border-line bg-paper p-3 text-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-muted">{t.orthography}:</span>
-              <div
-                role="radiogroup"
-                aria-label={t.orthography}
-                className="inline-flex rounded-control border border-line bg-raised p-0.5 text-xs"
-              >
-                {(["official", "classical"] as const).map((std) => {
-                  const active = standard === std;
-                  return (
-                    <button
-                      key={std}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => {
-                        setStandard(std);
-                        setScanResult(null);
-                        setAiResult(null);
-                      }}
-                      className={`rounded-[4px] px-2.5 py-1 font-medium transition-colors ${
-                        active ? "bg-paper text-ink" : "text-muted hover:text-ink"
-                      }`}
-                    >
-                      {t.modes[std]}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+        <AnimatePresence initial={false}>
+          {settingsOpen && (
+            <motion.div
+              key="skazy-settings"
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: "auto" }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+              className="overflow-hidden"
+            >
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-control border border-line bg-paper p-3 text-sm">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-muted">{t.orthography}:</span>
+                  <div
+                    role="radiogroup"
+                    aria-label={t.orthography}
+                    className="inline-flex rounded-control border border-line bg-raised p-0.5 text-xs"
+                  >
+                    {(["official", "classical"] as const).map((std) => {
+                      const active = standard === std;
+                      return (
+                        <button
+                          key={std}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => {
+                            setStandard(std);
+                            writeModeCookieClient(std);
+                            setScanResult(null);
+                            setAiResult(null);
+                          }}
+                          className={`rounded-[4px] px-2.5 py-1 font-medium transition-colors ${
+                            active ? "bg-paper text-ink" : "text-muted hover:text-ink"
+                          }`}
+                        >
+                          {t.modes[std]}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs text-muted">Паказ правак:</span>
-              <div
-                role="radiogroup"
-                aria-label="Паказ правак"
-                className="inline-flex rounded-control border border-line bg-raised p-0.5 text-xs"
-              >
-                {(
-                  [
-                    ["highlights", t.skazyCleanText],
-                    ["inline", t.skazyInlineDiff],
-                  ] as const
-                ).map(([modeKey, label]) => {
-                  const active = diffView === modeKey;
-                  return (
-                    <button
-                      key={modeKey}
-                      type="button"
-                      role="radio"
-                      aria-checked={active}
-                      onClick={() => setDiffView(modeKey)}
-                      className={`rounded-[4px] px-2.5 py-1 font-medium transition-colors ${
-                        active ? "bg-paper text-ink" : "text-muted hover:text-ink"
-                      }`}
-                    >
-                      {label}
-                    </button>
-                  );
-                })}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs text-muted">Паказ правак:</span>
+                  <div
+                    role="radiogroup"
+                    aria-label="Паказ правак"
+                    className="inline-flex rounded-control border border-line bg-raised p-0.5 text-xs"
+                  >
+                    {(
+                      [
+                        ["highlights", t.skazyCleanText],
+                        ["inline", t.skazyInlineDiff],
+                      ] as const
+                    ).map(([modeKey, label]) => {
+                      const active = diffView === modeKey;
+                      return (
+                        <button
+                          key={modeKey}
+                          type="button"
+                          role="radio"
+                          aria-checked={active}
+                          onClick={() => setDiffView(modeKey)}
+                          className={`rounded-[4px] px-2.5 py-1 font-medium transition-colors ${
+                            active ? "bg-paper text-ink" : "text-muted hover:text-ink"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
-            </div>
-          </div>
-        )}
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         <textarea
           value={text}
@@ -251,6 +266,7 @@ export function SkazyChecker() {
             <button
               type="button"
               disabled={!trimmed || busy || noCredits}
+              title={noCredits ? t.aiNoCredits : undefined}
               onClick={runAi}
               className="inline-flex h-11 items-center justify-center gap-2 rounded-control border border-ai-border bg-ai-bg px-4 text-sm font-medium text-ai-fg hover:brightness-110 disabled:border-line disabled:bg-paper disabled:text-muted disabled:hover:brightness-100"
             >
@@ -267,7 +283,6 @@ export function SkazyChecker() {
               </button>
             )}
           </div>
-          <AiCreditsNote cached={false} />
         </div>
 
         {!text && (

@@ -7,12 +7,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { checkWord, sendHit } from "@/lib/api";
 import { hasHit, HIT_AFTER, reportHit } from "@/lib/hits";
+import { writeModeCookieClient } from "@/lib/mode";
 import { normalize, safeDecode, wordPath } from "@/lib/normalize";
 import { t } from "@/lib/strings";
 import { useTelegram } from "@/lib/telegram";
 import type { CheckResponse, Mode } from "@/lib/types";
 
 import { HomeSections } from "./Home";
+import { SlidersIcon } from "./icons";
 import { OrthoToggle } from "./OrthoToggle";
 import { Result } from "./Result";
 import { SearchBox } from "./SearchBox";
@@ -42,17 +44,24 @@ function wordFromPath(path: string): string {
 
 export function Search({
   initialKey = "",
+  initialMode = "all",
+  initialOverrideMode = null,
   initialData,
   home: homeSections,
 }: {
   initialKey?: string;
+  initialMode?: Mode;
+  initialOverrideMode?: Mode | null;
   initialData?: CheckResponse;
   /** The server-rendered home blocks, when the page opened on the home address. */
   home?: ReactNode;
 }) {
   const [text, setText] = useState(initialKey);
   const [word, setWord] = useState(initialKey);
-  const [mode, setMode] = useState<Mode>("all");
+  const [savedMode, setSavedMode] = useState<Mode>(initialMode);
+  const [overrideMode, setOverrideMode] = useState<Mode | null>(initialOverrideMode);
+  const mode = overrideMode ?? savedMode;
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const key = normalize(word);
   const pathname = safeDecode(usePathname());
   // The path this component last wrote, to tell it apart from back/forward and links.
@@ -63,17 +72,43 @@ export function Search({
   // A word opened from a link the site offered (home blocks): not counted.
   const uncounted = useRef<string | null>(null);
 
-  const commit = useCallback((value: string, history: "push" | "replace") => {
-    setWord(value);
-    const next = normalize(value);
-    // Unfinished or invalid input keeps the previous address.
-    if (!next && value.trim()) return;
-    const path = next ? `/w/${next}` : "/";
-    if (path === written.current) return;
-    written.current = path;
-    const url = next ? wordPath(next) : "/";
-    window.history[history === "push" ? "pushState" : "replaceState"](null, "", url);
-  }, []);
+  const commit = useCallback(
+    (value: string, history: "push" | "replace") => {
+      setWord(value);
+      setOverrideMode(null);
+      const next = normalize(value);
+      // Unfinished or invalid input keeps the previous address.
+      if (!next && value.trim()) return;
+      const path = next ? `/w/${next}` : "/";
+      if (path === written.current) return;
+      written.current = path;
+      const url = next ? wordPath(next, savedMode) : "/";
+      window.history[history === "push" ? "pushState" : "replaceState"](null, "", url);
+    },
+    [savedMode],
+  );
+
+  const handleModeChange = useCallback(
+    (next: Mode) => {
+      setSavedMode(next);
+      setOverrideMode(null);
+      writeModeCookieClient(next);
+      if (key) {
+        window.history.replaceState(null, "", wordPath(key, next));
+      }
+    },
+    [key],
+  );
+
+  const previewMode = useCallback(
+    (next: Mode) => {
+      setOverrideMode(next);
+      if (key) {
+        window.history.replaceState(null, "", wordPath(key, next));
+      }
+    },
+    [key],
+  );
 
   const [seenPath, setSeenPath] = useState(pathname);
   if (pathname !== seenPath) setSeenPath(pathname);
@@ -101,7 +136,8 @@ export function Search({
     queryKey: ["check", key, mode],
     queryFn: ({ signal }) => checkWord(key!, mode, { signal }),
     enabled: key !== null,
-    initialData: key === initialKey && mode === "all" ? initialData : undefined,
+    initialData:
+      key === initialKey && mode === (initialOverrideMode ?? initialMode) ? initialData : undefined,
     placeholderData: keepPreviousData,
     retry: 1,
   });
@@ -133,27 +169,69 @@ export function Search({
   return (
     <OpenWord.Provider value={openWord}>
       <div className="flex flex-col gap-5 md:gap-6 md:pt-4">
-        {/* Always pinned at the top; side by side on wide screens. */}
-        <div className="flex flex-col gap-2.5 md:flex-row md:flex-wrap md:items-center md:gap-3 md:[&>:first-child]:flex-[999_1_420px] md:[&>:last-child]:flex-[1_1_320px]">
-          <SearchBox
-            value={text}
-            mode={mode}
-            onChange={setText}
-            onSelect={(selected) => {
-              chosen.current = normalize(selected);
-              uncounted.current = null;
-              setText(selected);
-              commit(selected, "push");
-            }}
-            onClear={() => {
-              chosen.current = null;
-              uncounted.current = null;
-              setText("");
-              commit("", "push");
-            }}
-            busy={loading}
-          />
-          <OrthoToggle value={mode} onChange={setMode} />
+        {/* Always pinned at the top; settings icon sits right of the search bar. */}
+        <div className="flex flex-col gap-2.5">
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1">
+              <SearchBox
+                value={text}
+                mode={mode}
+                onChange={setText}
+                onSelect={(selected) => {
+                  chosen.current = normalize(selected);
+                  uncounted.current = null;
+                  setText(selected);
+                  commit(selected, "push");
+                }}
+                onClear={() => {
+                  chosen.current = null;
+                  uncounted.current = null;
+                  setText("");
+                  commit("", "push");
+                }}
+                busy={loading}
+              />
+            </div>
+            <button
+              type="button"
+              aria-expanded={settingsOpen}
+              aria-label={`${t.settings} (${t.modes[savedMode]})`}
+              title={`${t.settings}: ${t.modes[savedMode]}`}
+              onClick={() => setSettingsOpen((prev) => !prev)}
+              className={`relative flex size-14 shrink-0 items-center justify-center rounded-control border bg-raised transition-colors md:size-[60px] ${
+                savedMode !== "all"
+                  ? "border-rust/60 text-rust hover:border-rust"
+                  : settingsOpen
+                    ? "border-line-strong bg-line/40 text-ink"
+                    : "border-line-strong text-muted hover:text-ink"
+              }`}
+            >
+              <SlidersIcon size={20} />
+              {savedMode !== "all" && (
+                <span
+                  aria-hidden="true"
+                  className="absolute top-2.5 right-2.5 size-2 rounded-full bg-rust"
+                />
+              )}
+            </button>
+          </div>
+          <AnimatePresence initial={false}>
+            {settingsOpen && (
+              <motion.div
+                key="search-settings"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: "auto" }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-control border border-line bg-raised p-3 text-sm">
+                  <span className="text-xs text-muted">{t.orthography}:</span>
+                  <OrthoToggle value={savedMode} onChange={handleModeChange} />
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
         {home && word.trim() !== "" && (
@@ -201,7 +279,7 @@ export function Search({
                 </motion.div>
               ) : data ? (
                 <motion.div key={data.key} exit={{ opacity: 0, transition: { duration: 0.12 } }}>
-                  <Result data={data} mode={mode} />
+                  <Result data={data} mode={mode} onSwitchMode={previewMode} />
                 </motion.div>
               ) : null}
             </AnimatePresence>

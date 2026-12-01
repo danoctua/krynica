@@ -7,6 +7,7 @@ import { TELEGRAM_URL } from "@/lib/site";
 import { t } from "@/lib/strings";
 import { useTelegram } from "@/lib/telegram";
 
+import { AiCreditsBadge } from "./AiCreditsBadge";
 import { useCredits } from "./AiPanel";
 import { Mark } from "./icons";
 
@@ -42,11 +43,14 @@ export function Header() {
             {t.sentences}
           </Link>
         </nav>
-        {isAdmin && (
-          <Link href="/admin" className="flex min-h-9 items-center text-rust hover:text-rust-hover">
-            Admin
-          </Link>
-        )}
+        <div className="flex items-center gap-3">
+          {isAdmin && (
+            <Link href="/admin" className="flex min-h-9 items-center text-rust hover:text-rust-hover">
+              Admin
+            </Link>
+          )}
+          <AiCreditsBadge />
+        </div>
       </div>
     );
   }
@@ -86,6 +90,7 @@ export function Header() {
             {t.telegram}
           </a>
         )}
+        <AiCreditsBadge />
       </nav>
     </header>
   );
