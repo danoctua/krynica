@@ -92,6 +92,87 @@ function truncateDef(text: string, max = 150): string {
   return (space > max * 0.6 ? slice.slice(0, space) : slice).replace(/[.,;:—–-]+$/, "") + "…";
 }
 
+type WordSegment = { text: string; stressed: boolean };
+
+function splitStress(word: string): WordSegment[] {
+  const segments: WordSegment[] = [];
+  let run = "";
+  const chars = [...word];
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    if (ch === "\u0301") continue;
+    if (chars[i + 1] === "\u0301") {
+      if (run) {
+        segments.push({ text: run, stressed: false });
+        run = "";
+      }
+      segments.push({ text: ch, stressed: true });
+    } else {
+      run += ch;
+    }
+  }
+  if (run) segments.push({ text: run, stressed: false });
+  return segments;
+}
+
+function accentTopOffset(ch: string, size: number): number {
+  const isUpper = ch !== ch.toLowerCase();
+  if (isUpper) return -Math.round(size * 0.08);
+  if (ch === "і") return -Math.round(size * 0.04);
+  return Math.round(size * 0.14);
+}
+
+function StressedWord({ text, size, color }: { text: string; size: number; color: string }) {
+  const segments = splitStress(text);
+  const baseStyle = {
+    fontFamily: "Alegreya",
+    fontSize: size,
+    lineHeight: 0.98,
+    fontWeight: 500,
+    letterSpacing: "-0.025em",
+    color,
+  };
+  const accentSize = Math.max(16, Math.round(size * 0.24));
+
+  return (
+    <div style={{ display: "flex", alignItems: "baseline" }}>
+      {segments.map((seg, idx) =>
+        seg.stressed ? (
+          <div
+            key={idx}
+            style={{
+              position: "relative",
+              display: "flex",
+              alignItems: "baseline",
+              justifyContent: "center",
+            }}
+          >
+            <span style={baseStyle}>{seg.text}</span>
+            <div
+              style={{
+                position: "absolute",
+                left: 0,
+                right: 0,
+                top: accentTopOffset(seg.text, size),
+                display: "flex",
+                justifyContent: "center",
+              }}
+            >
+              <svg width={accentSize} height={accentSize} viewBox="0 0 24 24">
+                <path d="M16.5 4.5 L9.5 19 L12.2 19 L20.2 5.5 Z" fill={color} />
+              </svg>
+            </div>
+          </div>
+        ) : (
+          <span key={idx} style={baseStyle}>
+            {seg.text}
+          </span>
+        ),
+      )}
+    </div>
+  );
+}
+
 function matchedResults(be: BeResult[], mode: Mode): BeResult[] {
   if (mode === "official") return be.filter((r) => r.official.status === "yes");
   if (mode === "classical") return be.filter((r) => r.classical.status === "yes");
@@ -129,7 +210,7 @@ function Picture({ word, data, mode }: { word: string; data: CheckResponse | nul
   const origin = !isFallbackOnly && !isMatch ? data.ai_cached?.likely_origin : undefined;
   const namedOrigin = origin && NAMED_ORIGINS.includes(origin) ? t.origin[origin] : null;
 
-  const headword = (isMatch ? matched.lemma : word).replaceAll("\u0301", "").replaceAll("'", "ʼ");
+  const headword = (isMatch ? matched.lemma : word).replaceAll("'", "ʼ");
   const pos = isMatch && matched.pos ? t.pos[matched.pos]?.toLowerCase() ?? null : null;
   const definition =
     isMatch && matched.definition?.text
@@ -199,19 +280,11 @@ function Picture({ word, data, mode }: { word: string; data: CheckResponse | nul
           }}
         >
           <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-            <span
-              style={{
-                fontFamily: "Alegreya",
-                fontSize: size,
-                lineHeight: 0.98,
-                fontWeight: 500,
-                letterSpacing: "-0.025em",
-                color: isStrikethrough ? "#d4cbc0" : "#ece4d7",
-                textAlign: "left",
-              }}
-            >
-              {headword}
-            </span>
+            <StressedWord
+              text={headword}
+              size={size}
+              color={isStrikethrough ? "#d4cbc0" : "#ece4d7"}
+            />
             {isStrikethrough && (
               <div
                 style={{
