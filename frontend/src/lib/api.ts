@@ -10,6 +10,7 @@ import type {
   ReferralCode,
   Standard,
   TelegramGrant,
+  TelegramLoginPayload,
   TextAiResponse,
   TextScanResponse,
   WordOfDay,
@@ -89,6 +90,18 @@ export function aiAnalyze(q: string, signal?: AbortSignal): Promise<AiResponse> 
 
 export function getCredits(signal?: AbortSignal): Promise<Credits> {
   return request("/api/ai-credits", { signal, cache: "no-store" });
+}
+
+export function loginWithTelegram(payload: TelegramLoginPayload): Promise<Credits> {
+  return request("/api/auth/telegram", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+}
+
+export function logoutTelegram(): Promise<Credits> {
+  return request("/api/auth/logout", { method: "POST" });
 }
 
 export function getWordOfDay(init: RequestInit = {}): Promise<WordOfDay> {

@@ -16,6 +16,7 @@ from app.models import AiCache, ReferralCode, TelegramGrant
 from app.schemas import (
     AiResponse,
     Alternative,
+    AuthUser,
     BeResult,
     Confidence,
     Credits,
@@ -24,7 +25,7 @@ from app.schemas import (
     Suggestion,
 )
 from app.services import credits, lookup, ratelimit
-from app.services.telegram import TelegramUser
+from app.services.telegram import TelegramUser, upsert_user
 from app.settings import Settings
 
 log = logging.getLogger("krynica.ai")
@@ -352,10 +353,13 @@ class Analyzer:
     ) -> Credits:
         now = datetime.now(UTC)
         async with self.sessions() as session:
+            if tg_user is not None:
+                await upsert_user(session, tg_user)
+                await session.commit()
             subject, limit, ip_cap_subject = await self.resolve_quota(
                 session, client_ip, referral_code, tg_user, now, visitor_id=visitor_id
             )
-            return await self._balance(
+            balance = await self._balance(
                 session,
                 subject,
                 limit,
@@ -364,6 +368,15 @@ class Analyzer:
                 enabled=self.client is not None,
                 is_admin=self._is_admin(tg_user),
             )
+        if tg_user is not None:
+            balance.user = AuthUser(
+                id=tg_user.id,
+                username=tg_user.username,
+                first_name=tg_user.first_name,
+                photo_url=tg_user.photo_url,
+            )
+        balance.bot_username = self.settings.telegram_bot_username.lstrip("@") or None
+        return balance
 
     async def analyze(
         self,

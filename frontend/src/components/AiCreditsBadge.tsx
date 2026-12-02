@@ -1,13 +1,18 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 
+import { logoutTelegram } from "@/lib/api";
+import { botUsernameFromUrl, TELEGRAM_URL } from "@/lib/site";
 import { t } from "@/lib/strings";
+import { useTelegram } from "@/lib/telegram";
 import type { Credits } from "@/lib/types";
 
 import { useCreditsQuery } from "./AiPanel";
 import { CloseIcon, SparkleIcon } from "./icons";
+import { TelegramLoginButton } from "./TelegramLoginButton";
 
 export function formatResetDate(iso: string): string {
   const date = new Date(iso);
@@ -37,6 +42,8 @@ export function OutOfCreditsPopover({
   align?: "left" | "right";
 }) {
   const popoverRef = useRef<HTMLDivElement>(null);
+  const { inTelegram } = useTelegram();
+  const botUsername = credits.bot_username || botUsernameFromUrl(TELEGRAM_URL);
 
   useEffect(() => {
     if (!open) return;
@@ -92,6 +99,12 @@ export function OutOfCreditsPopover({
             {t.aiCreditsResetLabel}:{" "}
             <span className="text-ink">{formatResetDate(credits.resets_at)}</span>
           </p>
+          {!inTelegram && !credits.user && botUsername && (
+            <div className="mt-2.5 flex flex-col gap-2 border-t border-line pt-2.5">
+              <p className="text-xs leading-relaxed text-muted">{t.tgLoginHint}</p>
+              <TelegramLoginButton botUsername={botUsername} onLoggedIn={onClose} />
+            </div>
+          )}
         </motion.div>
       )}
     </AnimatePresence>
@@ -100,7 +113,10 @@ export function OutOfCreditsPopover({
 
 export function AiCreditsBadge() {
   const { data: credits, isPending } = useCreditsQuery();
+  const queryClient = useQueryClient();
+  const { inTelegram } = useTelegram();
   const [open, setOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -133,6 +149,21 @@ export function AiCreditsBadge() {
   if (credits?.enabled !== true) return null;
 
   const exhausted = credits.remaining === 0;
+  const botUsername = credits.bot_username || botUsernameFromUrl(TELEGRAM_URL);
+  const userLabel = credits.user?.username
+    ? `@${credits.user.username}`
+    : credits.user?.first_name || (credits.user ? `#${credits.user.id}` : null);
+
+  async function onLogout() {
+    setLoggingOut(true);
+    try {
+      const updated = await logoutTelegram();
+      queryClient.setQueryData(["ai-credits"], updated);
+      void queryClient.invalidateQueries({ queryKey: ["ai-credits"] });
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   return (
     <div ref={containerRef} className="relative flex items-center">
@@ -192,6 +223,31 @@ export function AiCreditsBadge() {
               {t.aiCreditsResetLabel}:{" "}
               <span className="text-ink">{formatResetDate(credits.resets_at)}</span>
             </p>
+            {credits.user ? (
+              <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-line pt-2.5 text-xs">
+                <span className="truncate text-muted">
+                  {t.tgSignedIn}: <span className="font-medium text-ink">{userLabel}</span>
+                </span>
+                {!inTelegram && (
+                  <button
+                    type="button"
+                    disabled={loggingOut}
+                    onClick={onLogout}
+                    className="shrink-0 font-medium text-rust hover:text-rust-hover disabled:opacity-50"
+                  >
+                    {t.tgLogout}
+                  </button>
+                )}
+              </div>
+            ) : (
+              !inTelegram &&
+              botUsername && (
+                <div className="mt-2.5 flex flex-col gap-2 border-t border-line pt-2.5">
+                  <p className="text-xs leading-relaxed text-muted">{t.tgLoginHint}</p>
+                  <TelegramLoginButton botUsername={botUsername} />
+                </div>
+              )
+            )}
           </motion.div>
         )}
       </AnimatePresence>

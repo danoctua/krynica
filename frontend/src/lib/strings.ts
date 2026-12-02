@@ -115,6 +115,10 @@ export const t = {
   aiCreditsPopupExplain:
     "Кожны новы разбор слова або праверка тэксту з ШІ каштуе 1 запыт. Гатовыя разборы слоў не расходуюць ліміт.",
   aiCreditsResetLabel: "Абнаўленне",
+  tgLoginHint: "Увайдзіце праз Telegram, каб захоўваць свой баланс паміж прыладамі.",
+  tgSignedIn: "Акаўнт Telegram",
+  tgLogout: "Выйсці",
+  tgLoginFailed: "Не атрымалася ўвайсці праз Telegram.",
   origin: {
     belarusian: "беларускае слова",
     polonism: "паланізм",

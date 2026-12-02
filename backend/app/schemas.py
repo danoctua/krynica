@@ -128,6 +128,23 @@ class AiRequest(BaseModel):
     q: str = Field(max_length=200)
 
 
+class AuthUser(BaseModel):
+    id: int
+    username: str | None = None
+    first_name: str | None = None
+    photo_url: str | None = None
+
+
+class TelegramLoginRequest(BaseModel):
+    id: int
+    auth_date: int
+    hash: str
+    first_name: str | None = None
+    last_name: str | None = None
+    username: str | None = None
+    photo_url: str | None = None
+
+
 class Credits(BaseModel):
     """AI breakdowns left this week for the caller. `enabled` is false without an API key."""
 
@@ -136,6 +153,8 @@ class Credits(BaseModel):
     remaining: int
     resets_at: datetime
     is_admin: bool = False
+    user: AuthUser | None = None
+    bot_username: str | None = None
 
 
 TextStatus = Literal["ok", "wrong_standard", "russian", "nonstandard", "unknown"]

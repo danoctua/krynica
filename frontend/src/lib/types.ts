@@ -101,6 +101,23 @@ export interface AiResponse {
   credits: Credits | null;
 }
 
+export interface AuthUser {
+  id: number;
+  username?: string | null;
+  first_name?: string | null;
+  photo_url?: string | null;
+}
+
+export interface TelegramLoginPayload {
+  id: number;
+  auth_date: number;
+  hash: string;
+  first_name?: string;
+  last_name?: string;
+  username?: string;
+  photo_url?: string;
+}
+
 /** AI breakdowns left this week. `enabled` is false when the server has no Gemini key. */
 export interface Credits {
   enabled: boolean;
@@ -108,6 +125,8 @@ export interface Credits {
   remaining: number;
   resets_at: string;
   is_admin?: boolean;
+  user?: AuthUser | null;
+  bot_username?: string | null;
 }
 
 export interface ReferralCode {
