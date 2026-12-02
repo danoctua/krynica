@@ -30,7 +30,7 @@ export const t = {
   examples: [
     { word: "роварамі", label: "форма слова", lang: "be" },
     { word: "сьнег", label: "толькі клясычны", lang: "be" },
-    { word: "калі ласка", label: "абодва правапісы", lang: "be" },
+    { word: "горад", label: "абодва правапісы", lang: "be" },
     { word: "мейсца", label: "няма ў слоўніках", lang: "be" },
   ],
   invalidInput: "Увядзіце адно слова кірыліцай.",

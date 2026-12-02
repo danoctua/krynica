@@ -10,7 +10,7 @@ test("home page offers examples and asks nothing of the API", async ({ page }) =
     "Напрыклад, ровар",
   );
   await expect(page.getByRole("radio")).toHaveText(["Усе", "Афіцыйны", "Клясычны"]);
-  for (const word of ["роварамі", "сьнег", "калі ласка", "мейсца"]) {
+  for (const word of ["роварамі", "сьнег", "горад", "мейсца"]) {
     await expect(page.getByRole("link", { name: new RegExp(`^${word}`) })).toBeVisible();
   }
   await shoot(page, "01-home");
