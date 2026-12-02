@@ -129,9 +129,12 @@ function Picture({ word, data, mode }: { word: string; data: CheckResponse | nul
   const origin = !isFallbackOnly && !isMatch ? data.ai_cached?.likely_origin : undefined;
   const namedOrigin = origin && NAMED_ORIGINS.includes(origin) ? t.origin[origin] : null;
 
-  const headword = (isMatch ? matched.lemma : word).replaceAll("'", "ʼ");
+  const headword = (isMatch ? matched.lemma : word).replaceAll("\u0301", "").replaceAll("'", "ʼ");
   const pos = isMatch && matched.pos ? t.pos[matched.pos]?.toLowerCase() ?? null : null;
-  const definition = isMatch && matched.definition?.text ? truncateDef(matched.definition.text) : null;
+  const definition =
+    isMatch && matched.definition?.text
+      ? truncateDef(matched.definition.text.replaceAll("\u0301", ""))
+      : null;
   const missingLine = !isFallbackOnly && !isMatch ? missingStatusLine(data.be, mode) : null;
   const size = wordSize(headword, Boolean(definition));
   const isStrikethrough = !isFallbackOnly && !isMatch;
