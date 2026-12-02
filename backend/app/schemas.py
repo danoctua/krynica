@@ -201,9 +201,10 @@ class ProfileResponse(BaseModel):
     credits: Credits
     packs: list[StarPackOut]
     stars_enabled: bool
-    stars_per_credit: int = 1
+    stars_per_credit: int = 3
     min_credits: int = 1
     max_credits: int = 500
+    active_referral: str | None = None
     events: list[CreditEventOut]
 
 

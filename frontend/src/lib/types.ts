@@ -164,6 +164,7 @@ export interface ProfileResponse {
   stars_per_credit?: number;
   min_credits?: number;
   max_credits?: number;
+  active_referral?: string | null;
   events: CreditEvent[];
 }
 

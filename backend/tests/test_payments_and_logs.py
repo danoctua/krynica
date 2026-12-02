@@ -171,7 +171,7 @@ async def test_stars_invoice_creation_and_webhook_settlement(make_client, db):
     assert created.status_code == 200
     inv = created.json()
     assert inv["invoice_url"] == "https://t.me/$stars42"
-    assert inv["pack"]["credits"] == 5 and inv["pack"]["stars"] == 5
+    assert inv["pack"]["credits"] == 5 and inv["pack"]["stars"] == 15
     payload = bot.invoices[0]["payload"]
 
     # Webhook rejects missing/invalid secret token.
@@ -215,7 +215,7 @@ async def test_stars_invoice_creation_and_webhook_settlement(make_client, db):
                 "id": "pcq_ok",
                 "from": {"id": tg_id},
                 "currency": "XTR",
-                "total_amount": 5,
+                "total_amount": 15,
                 "invoice_payload": payload,
             }
         },
@@ -228,7 +228,7 @@ async def test_stars_invoice_creation_and_webhook_settlement(make_client, db):
             "from": {"id": tg_id},
             "successful_payment": {
                 "currency": "XTR",
-                "total_amount": 5,
+                "total_amount": 15,
                 "invoice_payload": payload,
                 "telegram_payment_charge_id": "tg_charge_abc",
             },
@@ -251,7 +251,9 @@ async def test_stars_invoice_creation_and_webhook_settlement(make_client, db):
     assert payment_row["telegram_payment_charge_id"] == "tg_charge_abc"
 
 
-async def test_profile_endpoint_returns_balance_packs_and_chronological_events(make_client):
+async def test_profile_endpoint_returns_balance_packs_and_chronological_events(
+    make_client, db
+):
     tg_id = 600404
     webhook_secret = "hook-secret-456"
     headers = {"X-Telegram-Init-Data": sign_init_data(tg_id, username="prof_user")}
@@ -277,7 +279,7 @@ async def test_profile_endpoint_returns_balance_packs_and_chronological_events(m
                 "from": {"id": tg_id},
                 "successful_payment": {
                     "currency": "XTR",
-                    "total_amount": 1,
+                    "total_amount": 3,
                     "invoice_payload": payload,
                     "telegram_payment_charge_id": "tg_charge_prof",
                 },
@@ -289,9 +291,10 @@ async def test_profile_endpoint_returns_balance_packs_and_chronological_events(m
     assert prof.status_code == 200
     body = prof.json()
     assert body["stars_enabled"] is True
-    assert body["stars_per_credit"] == 1
+    assert body["stars_per_credit"] == 3
     assert body["min_credits"] == 1
     assert body["max_credits"] == 500
+    assert body["active_referral"] is None
     assert [p["id"] for p in body["packs"]] == ["pack_1", "pack_5", "pack_20"]
     assert body["credits"]["free_remaining"] == 1
     assert body["credits"]["paid_remaining"] == 1
@@ -300,6 +303,22 @@ async def test_profile_endpoint_returns_balance_packs_and_chronological_events(m
         ("purchase", "paid", 1),
         ("spend", "free", -1),
     ]
+
+    # Activating/clearing a referral code updates active_referral in GET /api/profile.
+    await db.execute(
+        "INSERT INTO referral_codes (code, label, extra_credits) VALUES ($1, $2, $3)",
+        "promo3",
+        "Promo 3",
+        5,
+    )
+    assert (await client.post("/api/referral", json={"code": "  PROMO3  "})).status_code == 200
+    prof_with_ref = await client.get("/api/profile", headers=headers)
+    assert prof_with_ref.status_code == 200
+    assert prof_with_ref.json()["active_referral"] == "promo3"
+    assert (await client.delete("/api/referral")).status_code == 200
+    prof_cleared = await client.get("/api/profile", headers=headers)
+    assert prof_cleared.status_code == 200
+    assert prof_cleared.json()["active_referral"] is None
 
 
 async def test_custom_credits_invoice_and_validation(make_client, db):
@@ -333,7 +352,7 @@ async def test_custom_credits_invoice_and_validation(make_client, db):
         "id": "custom_1",
         "credits": 1,
         "stars": 2,
-        "title": "1 AI-запыт",
+        "title": "1 крэдыт",
     }
 
     ten = await client.post(
@@ -344,7 +363,7 @@ async def test_custom_credits_invoice_and_validation(make_client, db):
         "id": "custom_10",
         "credits": 10,
         "stars": 20,
-        "title": "10 AI-запытаў",
+        "title": "10 крэдытаў",
     }
     row = await db.fetchrow(
         "SELECT pack_id, credits_amount, stars_amount FROM star_payments WHERE id = $1",

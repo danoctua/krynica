@@ -7,7 +7,14 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { TelegramLoginButton } from "@/components/TelegramLoginButton";
 import { SparkleIcon } from "@/components/icons";
-import { createStarsInvoice, getProfile, logoutTelegram } from "@/lib/api";
+import {
+  ApiError,
+  clearReferral,
+  createStarsInvoice,
+  getProfile,
+  logoutTelegram,
+  redeemReferral,
+} from "@/lib/api";
 import { formatEventDate, formatResetDate } from "@/lib/dates";
 import { botUsernameFromUrl, TELEGRAM_URL } from "@/lib/site";
 import { t } from "@/lib/strings";
@@ -41,6 +48,10 @@ export default function ProfilePage() {
   const [checkoutNotice, setCheckoutNotice] = useState<string | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [awaitingWebPayment, setAwaitingWebPayment] = useState(false);
+  const [promoCode, setPromoCode] = useState("");
+  const [promoSubmitting, setPromoSubmitting] = useState(false);
+  const [promoNotice, setPromoNotice] = useState<string | null>(null);
+  const [promoError, setPromoError] = useState<string | null>(null);
 
   const profileQuery = useQuery({
     queryKey: ["profile"],
@@ -65,7 +76,7 @@ export default function ProfilePage() {
   const paidRemaining = credits ? (credits.paid_remaining ?? 0) : 0;
   const minCredits = data?.min_credits ?? 1;
   const maxCredits = data?.max_credits ?? 500;
-  const starsPerCredit = data?.stars_per_credit ?? 1;
+  const starsPerCredit = data?.stars_per_credit ?? 3;
   const parsedAmount = Number.parseInt(rawAmount, 10);
   const amount = clampAmount(Number.isNaN(parsedAmount) ? minCredits : parsedAmount, minCredits, maxCredits);
   const totalStars = amount * starsPerCredit;
@@ -140,6 +151,45 @@ export default function ProfilePage() {
       setCheckoutError(t.profileStarsError);
     } finally {
       setBuying(false);
+    }
+  }
+
+  async function onSubmitPromo(event: FormEvent) {
+    event.preventDefault();
+    const trimmed = promoCode.trim();
+    if (!trimmed) return;
+    setPromoSubmitting(true);
+    setPromoNotice(null);
+    setPromoError(null);
+    try {
+      const updated = await redeemReferral(trimmed);
+      queryClient.setQueryData(["ai-credits"], updated);
+      setPromoCode("");
+      setPromoNotice(t.profilePromoSuccess);
+      await refreshAll();
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 404 || err.detail === "invalid_code")) {
+        setPromoError(t.profilePromoInvalid);
+      } else {
+        setPromoError(t.profilePromoError);
+      }
+    } finally {
+      setPromoSubmitting(false);
+    }
+  }
+
+  async function onClearPromo() {
+    setPromoSubmitting(true);
+    setPromoNotice(null);
+    setPromoError(null);
+    try {
+      const updated = await clearReferral();
+      queryClient.setQueryData(["ai-credits"], updated);
+      await refreshAll();
+    } catch {
+      setPromoError(t.profilePromoError);
+    } finally {
+      setPromoSubmitting(false);
     }
   }
 
@@ -282,6 +332,48 @@ export default function ProfilePage() {
               )}
               {checkoutNotice && <p className="text-sm text-yes-fg">{checkoutNotice}</p>}
               {checkoutError && <p className="text-sm text-rust">{checkoutError}</p>}
+            </section>
+
+            <section className="flex flex-col gap-3 rounded-card border border-line bg-raised p-5 md:p-6">
+              <h2 className="text-base font-medium text-ink">{t.profilePromoTitle}</h2>
+              {data.active_referral && (
+                <div className="flex items-center justify-between gap-3 border-b border-line pb-3 text-sm">
+                  <span className="truncate text-ink">
+                    {t.profilePromoActive(data.active_referral)}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={promoSubmitting}
+                    onClick={onClearPromo}
+                    className="shrink-0 font-medium text-rust hover:text-rust-hover disabled:opacity-50"
+                  >
+                    {t.profilePromoClear}
+                  </button>
+                </div>
+              )}
+              <form onSubmit={onSubmitPromo} className="flex gap-2">
+                <input
+                  type="text"
+                  value={promoCode}
+                  disabled={promoSubmitting}
+                  onChange={(e) => setPromoCode(e.target.value)}
+                  placeholder={t.profilePromoPlaceholder}
+                  aria-label={t.profilePromoTitle}
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  className="h-11 min-w-0 flex-1 rounded-control border border-line-strong bg-paper px-3 text-sm text-ink placeholder:text-muted focus:outline-2 focus:outline-offset-2 focus:outline-rust"
+                />
+                <button
+                  type="submit"
+                  disabled={promoSubmitting || !promoCode.trim()}
+                  className="flex h-11 shrink-0 items-center justify-center rounded-control border border-line-strong bg-paper px-4 text-sm font-medium text-ink hover:bg-raised disabled:opacity-50"
+                >
+                  {promoSubmitting ? "…" : t.profilePromoApply}
+                </button>
+              </form>
+              {promoNotice && <p className="text-sm text-yes-fg">{promoNotice}</p>}
+              {promoError && <p className="text-sm text-rust">{promoError}</p>}
             </section>
           </div>
 

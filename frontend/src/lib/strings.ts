@@ -107,31 +107,32 @@ export const t = {
   aiCreditsLeft: (left: number, limit: number) => `Засталося ${left} з ${limit} на гэтым тыдні`,
   aiNoCredits: "Разборы на гэты тыдзень скончыліся. Новыя будуць у панядзелак.",
   aiFree: "Гатовы разбор, у ліміт не лічыцца",
-  aiCreditsTitle: "Запыты да ШІ",
+  aiCreditsTitle: "Крэдыты ШІ",
   aiCreditsPopupSummary: (remaining: number, limit: number) =>
     `Засталося ${remaining} з ${limit} на гэты тыдзень.`,
   aiCreditsPopupExhausted: (limit: number) =>
     `Ліміт на гэты тыдзень вычарпаны (0 з ${limit}).`,
   aiCreditsNotEnough: (need: number, left: number) =>
-    `Не хапае запытаў: трэба ${need}, даступна ${left}.`,
+    `Не хапае крэдытаў: трэба ${need}, даступна ${left}.`,
   aiCreditsPopupExplain:
-    "Кожны новы разбор слова або праверка тэксту з ШІ каштуе 1 запыт. Гатовыя разборы слоў не расходуюць ліміт.",
+    "Новы разбор слова каштуе 1 крэдыт, праверка тэксту — 1 крэдыт за кожныя 200 знакаў. Гатовыя разборы слоў не расходуюць баланс.",
   aiCreditsResetLabel: "Абнаўленне",
   tgLoginHint: "Увайдзіце праз Telegram, каб захоўваць свой баланс паміж прыладамі.",
   tgSignedIn: "Акаўнт Telegram",
   tgLogout: "Выйсці",
   tgLoginFailed: "Не атрымалася ўвайсці праз Telegram.",
+  profileShort: "Профіль",
   profileLink: "Профіль і гісторыя",
-  profileTitle: "Профіль і запыты",
+  profileTitle: "Профіль і крэдыты",
   profileBack: "← Да пошуку",
   profileBalance: "Баланс",
   profileTotalLeft: (n: number) => `Усяго даступна: ${n}`,
   profileFreeWeekly: "Штотыднёвы ліміт",
-  profilePaidBucket: "Дадатковыя запыты",
+  profilePaidBucket: "Дадатковыя крэдыты",
   profileNeverExpire: "не згараюць",
   profilePaidSummary: (n: number) => `Дадатковых (не згараюць): ${n}`,
   profileRefillTitle: "Папоўніць за Telegram Stars",
-  profileCreditsAmountLabel: "Колькасць запытаў",
+  profileCreditsAmountLabel: "Колькасць крэдытаў",
   profileDecrease: "Паменшыць",
   profileIncrease: "Павялічыць",
   profileTotalPrice: (stars: number) => `Да аплаты: ${stars} ⭐`,
@@ -140,18 +141,26 @@ export const t = {
     const mod10 = credits % 10;
     const noun =
       mod10 === 1 && mod100 !== 11
-        ? "запыт"
+        ? "крэдыт"
         : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
-          ? "запыты"
-          : "запытаў";
+          ? "крэдыты"
+          : "крэдытаў";
     return `Папоўніць ${credits} ${noun}`;
   },
-  profileRefillNeedLogin: "Увайдзіце праз Telegram, каб купляць дадатковыя запыты і захоўваць баланс.",
+  profileRefillNeedLogin: "Увайдзіце праз Telegram, каб купляць дадатковыя крэдыты і захоўваць баланс.",
   profileStarsUnavailable: "Папаўненне праз Telegram Stars зараз адключана.",
   profileStarsWebHint: "Акно аплаты адкрылася ў Telegram. Пасля аплаты баланс абновіцца аўтаматычна.",
   profileStarsPaid: "Баланс папоўнены!",
   profileStarsError: "Не атрымалася стварыць рахунак на аплату.",
-  profileLogTitle: "Гісторыя запытаў",
+  profilePromoTitle: "Промакод",
+  profilePromoPlaceholder: "Увядзіце код",
+  profilePromoApply: "Актываваць",
+  profilePromoClear: "Адключыць",
+  profilePromoActive: (code: string) => `Актыўны код: ${code}`,
+  profilePromoSuccess: "Промакод актываваны.",
+  profilePromoInvalid: "Код не знойдзены або больш не дзейнічае.",
+  profilePromoError: "Не атрымалася актываваць код.",
+  profileLogTitle: "Гісторыя крэдытаў",
   profileLogEmpty: "Пакуль няма запісаў аб выдатках або папаўненнях.",
   profileBucket: {
     free: "тыднёвы",
@@ -161,9 +170,9 @@ export const t = {
     wordAnalyze: (word: string) => (word ? `Разбор слова «${word}»` : "Разбор слова"),
     textCheck: "Праверка тэксту",
     starsPurchase: "Папаўненне (Telegram Stars)",
-    refundWord: (word: string) => (word ? `Вяртанне за «${word}»` : "Вяртанне запыту"),
+    refundWord: (word: string) => (word ? `Вяртанне за «${word}»` : "Вяртанне крэдыту"),
     refundText: "Вяртанне за праверку тэксту",
-    refundGeneric: "Вяртанне запыту",
+    refundGeneric: "Вяртанне крэдыту",
     starsRefund: "Вяртанне Telegram Stars",
   },
   origin: {

@@ -41,7 +41,7 @@ class Settings(DatabaseSettings):
     telegram_bot_token: str = ""
     telegram_bot_username: str = ""
     telegram_webhook_secret: str = ""
-    stars_per_credit: int = 1
+    stars_per_credit: int = 3
     admin_telegram_ids: str = ""
 
     @property

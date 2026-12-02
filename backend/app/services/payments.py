@@ -24,18 +24,18 @@ def _credits_title(count: int) -> str:
     mod100 = count % 100
     mod10 = count % 10
     if mod10 == 1 and mod100 != 11:
-        noun = "AI-запыт"
+        noun = "крэдыт"
     elif 2 <= mod10 <= 4 and not (12 <= mod100 <= 14):
-        noun = "AI-запыты"
+        noun = "крэдыты"
     else:
-        noun = "AI-запытаў"
+        noun = "крэдытаў"
     return f"{count} {noun}"
 
 
 STAR_PACKS: tuple[StarPackOut, ...] = (
-    StarPackOut(id="pack_1", credits=1, stars=1, title="1 AI-запыт"),
-    StarPackOut(id="pack_5", credits=5, stars=5, title="5 AI-запытаў"),
-    StarPackOut(id="pack_20", credits=20, stars=20, title="20 AI-запытаў"),
+    StarPackOut(id="pack_1", credits=1, stars=3, title="1 крэдыт"),
+    StarPackOut(id="pack_5", credits=5, stars=15, title="5 крэдытаў"),
+    StarPackOut(id="pack_20", credits=20, stars=60, title="20 крэдытаў"),
 )
 STAR_PACKS_BY_ID: dict[str, StarPackOut] = {pack.id: pack for pack in STAR_PACKS}
 

@@ -118,6 +118,18 @@ export function createStarsInvoice(credits: number): Promise<InvoiceResponse> {
   });
 }
 
+export function redeemReferral(code: string): Promise<Credits> {
+  return request("/api/referral", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+  });
+}
+
+export function clearReferral(): Promise<Credits> {
+  return request("/api/referral", { method: "DELETE" });
+}
+
 export function getWordOfDay(init: RequestInit = {}): Promise<WordOfDay> {
   return request("/api/word-of-day", init);
 }

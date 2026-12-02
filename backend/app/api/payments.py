@@ -6,6 +6,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 
 from app.api.ai import REF_COOKIE, _set_vid_cookie, _visitor_id, client_ip, error
+from app.models import ReferralCode
 from app.schemas import InvoiceRequest, InvoiceResponse, ProfileResponse
 from app.services import credits, payments
 from app.services.payments import STAR_PACKS, PaymentError
@@ -33,6 +34,9 @@ async def profile(request: Request):
         subject, _, _ = await request.app.state.analyzer.resolve_quota(
             session, ip, ref, tg_user, now, visitor_id=vid
         )
+        normalized_ref = ref.strip().lower() if ref else ""
+        ref_row = await session.get(ReferralCode, normalized_ref) if normalized_ref else None
+        active_referral = ref_row.code if ref_row and ref_row.enabled else None
         events = await credits.recent_events(
             session,
             subject=subject,
@@ -47,6 +51,7 @@ async def profile(request: Request):
         stars_per_credit=max(1, settings.stars_per_credit),
         min_credits=payments.MIN_PURCHASE_CREDITS,
         max_credits=payments.MAX_PURCHASE_CREDITS,
+        active_referral=active_referral,
         events=events,
     )
     response = JSONResponse(body.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
