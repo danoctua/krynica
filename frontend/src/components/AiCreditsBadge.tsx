@@ -227,20 +227,16 @@ export function AiCreditsBadge() {
                 {t.profilePaidSummary(credits.paid_remaining ?? 0)}
               </p>
             )}
-            <div className="mt-2.5 border-t border-line pt-2.5">
-              <Link
-                href="/profile"
-                onClick={() => setOpen(false)}
-                className="text-xs font-medium text-rust hover:text-rust-hover"
-              >
-                {t.profileLink} →
-              </Link>
-            </div>
             {credits.user ? (
               <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-line pt-2.5 text-xs">
-                <span className="truncate text-muted">
-                  {t.tgSignedIn}: <span className="font-medium text-ink">{userLabel}</span>
-                </span>
+                <Link
+                  href="/profile"
+                  onClick={() => setOpen(false)}
+                  className="truncate text-muted hover:text-ink"
+                >
+                  {t.profileShort}: <span className="font-medium text-ink">{userLabel}</span>{" "}
+                  <span className="text-rust">→</span>
+                </Link>
                 {!inTelegram && (
                   <button
                     type="button"
@@ -253,13 +249,23 @@ export function AiCreditsBadge() {
                 )}
               </div>
             ) : (
-              !inTelegram &&
-              botUsername && (
-                <div className="mt-2.5 flex flex-col gap-2 border-t border-line pt-2.5">
-                  <p className="text-xs leading-relaxed text-muted">{t.tgLoginHint}</p>
-                  <TelegramLoginButton botUsername={botUsername} />
+              <>
+                <div className="mt-2.5 border-t border-line pt-2.5">
+                  <Link
+                    href="/profile"
+                    onClick={() => setOpen(false)}
+                    className="text-xs font-medium text-rust hover:text-rust-hover"
+                  >
+                    {t.profileLink} →
+                  </Link>
                 </div>
-              )
+                {!inTelegram && botUsername && (
+                  <div className="mt-2.5 flex flex-col gap-2 border-t border-line pt-2.5">
+                    <p className="text-xs leading-relaxed text-muted">{t.tgLoginHint}</p>
+                    <TelegramLoginButton botUsername={botUsername} />
+                  </div>
+                )}
+              </>
             )}
           </motion.div>
         )}

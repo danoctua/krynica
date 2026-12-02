@@ -60,17 +60,21 @@ export function Header() {
   }
 
   return (
-    <header className="flex h-[76px] items-center justify-between gap-4">
-      <Link href="/" className="flex min-h-11 items-center gap-2.5 md:gap-3">
+    <header className="flex h-[76px] items-center justify-between gap-2 min-[440px]:gap-4">
+      <Link
+        href="/"
+        aria-label={t.brand}
+        className="flex min-h-11 shrink-0 items-center gap-2.5 md:gap-3"
+      >
         <Mark />
-        <span className="translate-y-[3px] font-display text-xl leading-none font-medium tracking-[-0.01em] md:text-2xl">
+        <span className="hidden translate-y-[3px] font-display text-xl leading-none font-medium tracking-[-0.01em] min-[440px]:inline md:text-2xl">
           {t.brand}
         </span>
       </Link>
-      <nav className="flex items-center gap-5 text-sm md:gap-6">
+      <nav className="flex items-center gap-3 text-sm min-[440px]:gap-5 md:gap-6">
         <Link
           href="/"
-          className={`flex min-h-11 items-center font-medium ${
+          className={`flex min-h-11 shrink-0 items-center font-medium ${
             onWords ? "text-ink underline decoration-rust decoration-2 underline-offset-8" : "text-muted hover:text-ink"
           }`}
         >
@@ -78,19 +82,19 @@ export function Header() {
         </Link>
         <Link
           href="/skazy"
-          className={`flex min-h-11 items-center font-medium ${
+          className={`flex min-h-11 shrink-0 items-center font-medium ${
             onSkazy ? "text-ink underline decoration-rust decoration-2 underline-offset-8" : "text-muted hover:text-ink"
           }`}
         >
           {t.sentences}
         </Link>
         {isAdmin && (
-          <Link href="/admin" className="flex min-h-11 items-center text-rust hover:text-rust-hover">
+          <Link href="/admin" className="flex min-h-11 shrink-0 items-center text-rust hover:text-rust-hover">
             Admin
           </Link>
         )}
         {TELEGRAM_URL && (
-          <a href={TELEGRAM_URL} className="flex min-h-11 items-center text-muted hover:text-ink">
+          <a href={TELEGRAM_URL} className="flex min-h-11 shrink-0 items-center text-muted hover:text-ink">
             {t.telegram}
           </a>
         )}
