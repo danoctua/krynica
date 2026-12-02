@@ -89,6 +89,9 @@ async def test_ai_check_text_credits_verification_and_no_cache(make_client, db):
     assert len(changes) == 1
     assert changes[0]["category"] == "polonism"
     assert changes[0]["verified"] is True
+    (sent_prompt,) = stub.prompts
+    assert "<db>" in sent_prompt and "<text>\nМейсца і ровар!\n</text>" in sent_prompt
+    assert "«Мейсца»: unknown; note=няма ў слоўніках; suggestions=[месца]" in sent_prompt
 
     # Never persisted in ai_cache.
     assert await db.fetchval("SELECT count(*) FROM ai_cache") == 0

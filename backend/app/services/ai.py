@@ -223,7 +223,7 @@ class FakeClient:
     ) -> str:
         self.calls += 1
         await asyncio.sleep(self.delay)
-        if response_schema.__name__ == "GeminiTextAnswer" or "\nTEXT:\n" in contents:
+        if response_schema.__name__ == "GeminiTextAnswer" or "<text>\n" in contents:
             text_answer = {
                 "corrected_text": "Прывітанне! Сёння вельмі добрае надвор'е.",
                 "edits": [
@@ -405,8 +405,6 @@ class Analyzer:
         *,
         is_admin: bool = False,
         tg_user: TelegramUser | None = None,
-        action: str = "",
-        ref: str = "",
         cost: int = 1,
     ) -> tuple[Credits, int, int]:
         ip_limit = self.settings.ai_ip_credits_per_week
@@ -449,28 +447,6 @@ class Analyzer:
                 except credits.NoCredits:
                     pass
                 else:
-                    if want_free > 0:
-                        await credits.log_event(
-                            session,
-                            subject=subject,
-                            telegram_user_id=tg_user_id,
-                            kind="spend",
-                            bucket="free",
-                            delta=-want_free,
-                            action=action,
-                            ref=ref,
-                        )
-                    if want_paid > 0:
-                        await credits.log_event(
-                            session,
-                            subject=subject,
-                            telegram_user_id=tg_user_id,
-                            kind="spend",
-                            bucket="paid",
-                            delta=-want_paid,
-                            action=action,
-                            ref=ref,
-                        )
                     split_balance = Credits(
                         enabled=True,
                         limit=limit,
@@ -498,17 +474,43 @@ class Analyzer:
         balance.paid_remaining = paid_rem
         balance.remaining = free_rem + paid_rem
         balance.is_admin = is_admin
-        await credits.log_event(
-            session,
-            subject=subject,
-            telegram_user_id=tg_user_id,
-            kind="spend",
-            bucket="free",
-            delta=-cost,
-            action=action,
-            ref=ref,
-        )
         return self._attach_meta(balance, tg_user), cost, 0
+
+    async def _log_spend(
+        self,
+        subject: str,
+        *,
+        tg_user_id: int | None,
+        free_spent: int,
+        paid_spent: int,
+        action: str,
+        ref: str = "",
+    ) -> None:
+        if free_spent <= 0 and paid_spent <= 0:
+            return
+        async with self.sessions() as session, session.begin():
+            if free_spent > 0:
+                await credits.log_event(
+                    session,
+                    subject=subject,
+                    telegram_user_id=tg_user_id,
+                    kind="spend",
+                    bucket="free",
+                    delta=-free_spent,
+                    action=action,
+                    ref=ref,
+                )
+            if paid_spent > 0 and tg_user_id is not None:
+                await credits.log_event(
+                    session,
+                    subject=subject,
+                    telegram_user_id=tg_user_id,
+                    kind="spend",
+                    bucket="paid",
+                    delta=-paid_spent,
+                    action=action,
+                    ref=ref,
+                )
 
     async def credits_for(
         self,
@@ -549,62 +551,47 @@ class Analyzer:
         now = datetime.now(UTC)
         is_admin = self._is_admin(tg_user)
         tg_user_id = tg_user.id if tg_user is not None else None
-        async with self.sessions() as session:
-            subject, limit, ip_cap_subject = await self.resolve_quota(
-                session, client_ip, referral_code, tg_user, now, visitor_id=visitor_id
-            )
-            if entry := await self._cached(session, key):
-                # Stored answers cost nothing.
-                balance = await self._balance(
+        lock = self._locks.setdefault(key, asyncio.Lock())
+        async with lock:
+            async with self.sessions() as session:
+                subject, limit, ip_cap_subject = await self.resolve_quota(
+                    session, client_ip, referral_code, tg_user, now, visitor_id=visitor_id
+                )
+                if entry := await self._cached(session, key):
+                    # Stored answers cost nothing.
+                    balance = await self._balance(
+                        session,
+                        subject,
+                        limit,
+                        ip_cap_subject,
+                        now,
+                        enabled=self.client is not None,
+                        is_admin=is_admin,
+                        tg_user=tg_user,
+                    )
+                    return await self._respond(session, entry, cached=True, balance=balance)
+            if self.client is None:
+                raise AiUnavailable
+            # Both counters roll back together if either refuses.
+            async with self.sessions() as session, session.begin():
+                subject, limit, ip_cap_subject = await self.resolve_quota(
+                    session, client_ip, referral_code, tg_user, now, visitor_id=visitor_id
+                )
+                balance, free_spent, paid_spent = await self._reserve(
                     session,
                     subject,
                     limit,
                     ip_cap_subject,
                     now,
-                    enabled=self.client is not None,
                     is_admin=is_admin,
                     tg_user=tg_user,
+                    cost=1,
                 )
-                return await self._respond(session, entry, cached=True, balance=balance)
-        if self.client is None:
-            raise AiUnavailable
-        # Both counters roll back together if either refuses.
-        async with self.sessions() as session, session.begin():
-            subject, limit, ip_cap_subject = await self.resolve_quota(
-                session, client_ip, referral_code, tg_user, now, visitor_id=visitor_id
-            )
-            balance, free_spent, paid_spent = await self._reserve(
-                session,
-                subject,
-                limit,
-                ip_cap_subject,
-                now,
-                is_admin=is_admin,
-                tg_user=tg_user,
-                action="word_analyze",
-                ref="",
-                cost=1,
-            )
-            await ratelimit.consume_global(session, self.settings.ai_global_per_day, now)
-        try:
-            response, fresh = await self._answer(key, balance)
-        except AiFailed:
-            await self._refund(
-                subject,
-                now,
-                release_global=False,
-                ip_cap_subject=ip_cap_subject,
-                free_spent=free_spent,
-                paid_spent=paid_spent,
-                tg_user_id=tg_user_id,
-                action="word_analyze",
-                ref="",
-            )
-            raise
-        except asyncio.CancelledError:
-            # Nothing was stored, so nothing was bought. Shielded: the task is being cancelled.
-            refund = asyncio.ensure_future(
-                self._refund(
+                await ratelimit.consume_global(session, self.settings.ai_global_per_day, now)
+            try:
+                response, fresh = await self._answer(key, balance)
+            except AiFailed:
+                await self._refund(
                     subject,
                     now,
                     release_global=False,
@@ -612,38 +599,56 @@ class Analyzer:
                     free_spent=free_spent,
                     paid_spent=paid_spent,
                     tg_user_id=tg_user_id,
-                    action="word_analyze",
-                    ref="",
                 )
-            )
-            self._pending.add(refund)
-            refund.add_done_callback(self._pending.discard)
-            await asyncio.shield(refund)
-            raise
-        if not fresh:
-            # Another request answered this word while we waited: nothing was spent.
-            await self._refund(
+                raise
+            except asyncio.CancelledError:
+                # Nothing was stored, so nothing was bought. Shielded: task is being cancelled.
+                refund = asyncio.ensure_future(
+                    self._refund(
+                        subject,
+                        now,
+                        release_global=False,
+                        ip_cap_subject=ip_cap_subject,
+                        free_spent=free_spent,
+                        paid_spent=paid_spent,
+                        tg_user_id=tg_user_id,
+                    )
+                )
+                self._pending.add(refund)
+                refund.add_done_callback(self._pending.discard)
+                await asyncio.shield(refund)
+                raise
+            if not fresh:
+                # Another request answered this word while we waited: nothing was spent.
+                await self._refund(
+                    subject,
+                    now,
+                    release_global=True,
+                    ip_cap_subject=ip_cap_subject,
+                    free_spent=free_spent,
+                    paid_spent=paid_spent,
+                    tg_user_id=tg_user_id,
+                )
+                async with self.sessions() as session:
+                    response.credits = await self._balance(
+                        session,
+                        subject,
+                        limit,
+                        ip_cap_subject,
+                        now,
+                        is_admin=is_admin,
+                        tg_user=tg_user,
+                    )
+                return response
+            await self._log_spend(
                 subject,
-                now,
-                release_global=True,
-                ip_cap_subject=ip_cap_subject,
+                tg_user_id=tg_user_id,
                 free_spent=free_spent,
                 paid_spent=paid_spent,
-                tg_user_id=tg_user_id,
                 action="word_analyze",
                 ref="",
             )
-            async with self.sessions() as session:
-                response.credits = await self._balance(
-                    session,
-                    subject,
-                    limit,
-                    ip_cap_subject,
-                    now,
-                    is_admin=is_admin,
-                    tg_user=tg_user,
-                )
-        return response
+            return response
 
     async def _refund(
         self,
@@ -655,43 +660,20 @@ class Analyzer:
         free_spent: int = 1,
         paid_spent: int = 0,
         tg_user_id: int | None = None,
-        action: str = "",
-        ref: str = "",
     ) -> None:
         async with self.sessions() as session, session.begin():
             if free_spent > 0:
                 await credits.refund(session, subject, now, amount=free_spent)
                 if ip_cap_subject is not None:
                     await credits.refund(session, ip_cap_subject, now, amount=free_spent)
-                await credits.log_event(
-                    session,
-                    subject=subject,
-                    telegram_user_id=tg_user_id,
-                    kind="refund",
-                    bucket="free",
-                    delta=free_spent,
-                    action=action,
-                    ref=ref,
-                )
             if paid_spent > 0 and tg_user_id is not None:
                 await credits.refund_paid(session, tg_user_id, amount=paid_spent)
-                await credits.log_event(
-                    session,
-                    subject=subject,
-                    telegram_user_id=tg_user_id,
-                    kind="refund",
-                    bucket="paid",
-                    delta=paid_spent,
-                    action=action,
-                    ref=ref,
-                )
             if release_global:
                 await ratelimit.release_global(session, now)
 
     async def _answer(self, key: str, balance: Credits) -> tuple[AiResponse, bool]:
         """(response, whether this call asked the model)."""
-        lock = self._locks.setdefault(key, asyncio.Lock())
-        async with lock, self._slots:
+        async with self._slots:
             async with self.sessions() as session, session.begin():
                 await session.execute(
                     select(func.pg_advisory_xact_lock(func.hashtextextended(key, 0)))
