@@ -14,6 +14,10 @@ _BUMP = text(
 _UNBUMP = text("UPDATE ai_rate SET count = count - 1 WHERE bucket = :bucket AND count > 0")
 # Every bucket ends in its UTC date, optionally followed by the hour.
 _CLEANUP = text("DELETE FROM ai_rate WHERE substring(bucket from ':([0-9]{8})[0-9]*$') < :cutoff")
+_REF_FAIL_COUNT = text("SELECT count FROM ai_rate WHERE bucket = :bucket")
+
+REFERRAL_FAIL_LIMIT = 5
+REFERRAL_WINDOW_MINUTES = 5
 
 
 class RateLimited(Exception):
@@ -55,6 +59,37 @@ async def within_hourly(session: AsyncSession, name: str, ip: str, secret: str, 
     now = datetime.now(UTC)
     bucket = f"{name}:{ip_hash(ip, secret, now)}:{now:%Y%m%d%H}"
     return await session.scalar(_BUMP, {"bucket": bucket}) <= limit
+
+
+def _referral_fail_bucket(tg_user_id: int, now: datetime) -> tuple[str, int]:
+    slot = (now.hour * 60 + now.minute) // REFERRAL_WINDOW_MINUTES
+    bucket = f"ref_fail:{tg_user_id}:{now:%Y%m%d}{slot:03d}"
+    window_start = now.replace(hour=0, minute=0, second=0, microsecond=0) + timedelta(
+        minutes=slot * REFERRAL_WINDOW_MINUTES
+    )
+    window_end = window_start + timedelta(minutes=REFERRAL_WINDOW_MINUTES)
+    return bucket, seconds_until(window_end, now)
+
+
+async def check_referral_lockout(
+    session: AsyncSession, tg_user_id: int, now: datetime | None = None
+) -> int | None:
+    """Return Retry-After seconds if this Telegram user hit the promo failure limit."""
+    now = now or datetime.now(UTC)
+    bucket, retry_after = _referral_fail_bucket(tg_user_id, now)
+    count = await session.scalar(_REF_FAIL_COUNT, {"bucket": bucket})
+    if count is not None and count >= REFERRAL_FAIL_LIMIT:
+        return retry_after
+    return None
+
+
+async def record_referral_failure(
+    session: AsyncSession, tg_user_id: int, now: datetime | None = None
+) -> int:
+    """Record one invalid promo/referral attempt and return the window count."""
+    now = now or datetime.now(UTC)
+    bucket, _ = _referral_fail_bucket(tg_user_id, now)
+    return await session.scalar(_BUMP, {"bucket": bucket})
 
 
 async def cleanup(session: AsyncSession, now: datetime | None = None) -> None:

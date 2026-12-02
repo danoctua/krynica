@@ -17,7 +17,12 @@ from app.schemas import (
 from app.services import text_check
 from app.services.ai import AiFailed, AiUnavailable
 from app.services.credits import NoCredits
-from app.services.ratelimit import RateLimited, seconds_until
+from app.services.ratelimit import (
+    RateLimited,
+    check_referral_lockout,
+    record_referral_failure,
+    seconds_until,
+)
 from app.services.telegram import telegram_user_from_request
 from app.services.visitors import issue_visitor_cookie, parse_visitor_cookie
 
@@ -154,31 +159,46 @@ async def ai_check_text(request: Request, body: TextScanRequest):
 
 @router.get("/api/ref/{code}")
 async def redeem_referral_link(request: Request, code: str):
+    tg_user = telegram_user_from_request(request)
+    if tg_user is None:
+        return RedirectResponse(url="/profile", status_code=302)
     normalized = code.strip().lower()
-    async with request.app.state.sessions() as session:
+    async with request.app.state.sessions() as session, session.begin():
+        if await check_referral_lockout(session, tg_user.id) is not None:
+            return RedirectResponse(url="/?ref=rate_limited", status_code=302)
         row = await session.get(ReferralCode, normalized) if normalized else None
-    if row and row.enabled:
-        response = RedirectResponse(url="/", status_code=302)
-        _set_ref_cookie(response, request, row.code)
-        return response
-    return RedirectResponse(url="/?ref=invalid", status_code=302)
+        if not row or not row.enabled:
+            await record_referral_failure(session, tg_user.id)
+            return RedirectResponse(url="/?ref=invalid", status_code=302)
+        active_code = row.code
+    response = RedirectResponse(url="/", status_code=302)
+    _set_ref_cookie(response, request, active_code)
+    return response
 
 
 @router.post("/api/referral", response_model=Credits)
 async def redeem_referral(request: Request, body: ReferralRedeemRequest):
+    tg_user = telegram_user_from_request(request)
+    if tg_user is None:
+        return error(401, "auth_required")
     normalized = body.code.strip().lower()
-    async with request.app.state.sessions() as session:
+    async with request.app.state.sessions() as session, session.begin():
+        retry_after = await check_referral_lockout(session, tg_user.id)
+        if retry_after is not None:
+            return error(429, "rate_limited", **{"Retry-After": str(retry_after)})
         row = await session.get(ReferralCode, normalized) if normalized else None
-    if not row or not row.enabled:
-        return error(404, "invalid_code")
+        if not row or not row.enabled:
+            await record_referral_failure(session, tg_user.id)
+            return error(404, "invalid_code")
+        active_code = row.code
     balance = await request.app.state.analyzer.credits_for(
         client_ip(request),
-        referral_code=row.code,
-        tg_user=telegram_user_from_request(request),
+        referral_code=active_code,
+        tg_user=tg_user,
         visitor_id=_visitor_id(request),
     )
     response = JSONResponse(balance.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
-    _set_ref_cookie(response, request, row.code)
+    _set_ref_cookie(response, request, active_code)
     return response
 
 

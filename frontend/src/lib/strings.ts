@@ -159,6 +159,8 @@ export const t = {
   profilePromoActive: (code: string) => `Актыўны код: ${code}`,
   profilePromoSuccess: "Промакод актываваны.",
   profilePromoInvalid: "Код не знойдзены або больш не дзейнічае.",
+  profilePromoRateLimited: "Занадта шмат няправільных спроб. Паспрабуйце праз 5 хвілін.",
+  profilePromoNeedLogin: "Увайдзіце праз Telegram, каб актываваць промакод.",
   profilePromoError: "Не атрымалася актываваць код.",
   profileLogTitle: "Гісторыя крэдытаў",
   profileLogEmpty: "Пакуль няма запісаў аб выдатках або папаўненнях.",

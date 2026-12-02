@@ -5,7 +5,7 @@ import time
 from urllib.parse import urlencode
 
 from app.services.telegram import verify_init_data
-from tests.test_api_ai import StubClient, ask
+from tests.test_api_ai import StubClient
 
 BOT_TOKEN = "123456:TEST-BOT-TOKEN"
 ADMIN_ID = 111222333
@@ -122,6 +122,8 @@ async def test_admin_auth_and_crud(make_client):
 
 async def test_referral_shared_pool_and_disable(make_client):
     admin_headers = {"X-Telegram-Init-Data": sign_init_data(ADMIN_ID)}
+    tg_a = {"X-Telegram-Init-Data": sign_init_data(777101)}
+    tg_b = {"X-Telegram-Init-Data": sign_init_data(777102)}
     admin = make_client(
         StubClient(),
         ai_credits_per_week=1,
@@ -134,30 +136,71 @@ async def test_referral_shared_pool_and_disable(make_client):
         json={"code": "vipgroup", "label": "Group", "extra_credits": 2},
     )
 
-    # Visitor A redeems via /api/ref/vipgroup (gets cookie + redirect).
-    visitor_a = make_client(StubClient(), ip="198.51.100.1", ai_credits_per_week=1)
-    visitor_b = make_client(StubClient(), ip="198.51.100.2", ai_credits_per_week=1)
+    visitor_a = make_client(
+        StubClient(), ip="198.51.100.1", ai_credits_per_week=1, telegram_bot_token=BOT_TOKEN
+    )
+    visitor_b = make_client(
+        StubClient(), ip="198.51.100.2", ai_credits_per_week=1, telegram_bot_token=BOT_TOKEN
+    )
 
-    redir = await visitor_a.get("/api/ref/vipgroup", follow_redirects=False)
+    # Unauthenticated promo activation is rejected / redirected to /profile.
+    unauth_link = await visitor_a.get("/api/ref/vipgroup", follow_redirects=False)
+    assert unauth_link.status_code == 302 and unauth_link.headers["location"] == "/profile"
+    unauth_post = await visitor_b.post("/api/referral", json={"code": "vipgroup"})
+    assert unauth_post.status_code == 401 and unauth_post.json()["detail"] == "auth_required"
+
+    # Authenticated visitors redeem via /api/ref/vipgroup and POST /api/referral.
+    redir = await visitor_a.get("/api/ref/vipgroup", headers=tg_a, follow_redirects=False)
     assert redir.status_code == 302
     assert "krynica_ref=vipgroup" in redir.headers["set-cookie"]
 
-    redeem_b = await visitor_b.post("/api/referral", json={"code": "vipgroup"})
+    redeem_b = await visitor_b.post("/api/referral", headers=tg_b, json={"code": "vipgroup"})
     assert redeem_b.status_code == 200
     assert redeem_b.json()["limit"] == 3 and redeem_b.json()["remaining"] == 3
 
     # Shared pool: A uses 1, B uses 1 -> 1 remaining for both, 2 used in overview.
-    assert (await ask(visitor_a, "абракадабра")).status_code == 200
-    assert (await ask(visitor_b, "бязглуздзіца")).status_code == 200
+    res_a = await visitor_a.post("/api/ai-analyze", headers=tg_a, json={"q": "абракадабра"})
+    assert res_a.status_code == 200
+    res_b = await visitor_b.post("/api/ai-analyze", headers=tg_b, json={"q": "бязглуздзіца"})
+    assert res_b.status_code == 200
 
     overview = (await admin.get("/api/admin/overview", headers=admin_headers)).json()
     assert overview["codes"][0]["used_this_week"] == 2
-    assert (await visitor_a.get("/api/ai-credits")).json()["remaining"] == 1
+    assert (await visitor_a.get("/api/ai-credits", headers=tg_a)).json()["remaining"] == 1
 
-    # Disabling immediately revokes the extra quota; visitors fall back to IP limit (1).
+    # Disabling immediately revokes the extra quota; visitors fall back to personal quota (1).
     await admin.patch("/api/admin/codes/vipgroup", headers=admin_headers, json={"enabled": False})
-    credits_a = (await visitor_a.get("/api/ai-credits")).json()
+    credits_a = (await visitor_a.get("/api/ai-credits", headers=tg_a)).json()
     assert credits_a["limit"] == 1 and credits_a["remaining"] == 1
+
+
+async def test_referral_lockout_after_five_invalid_attempts(make_client):
+    admin_headers = {"X-Telegram-Init-Data": sign_init_data(ADMIN_ID)}
+    tg_headers = {"X-Telegram-Init-Data": sign_init_data(777201)}
+    client = make_client(
+        StubClient(),
+        ai_credits_per_week=1,
+        telegram_bot_token=BOT_TOKEN,
+        admin_telegram_ids=str(ADMIN_ID),
+    )
+    await client.post(
+        "/api/admin/codes",
+        headers=admin_headers,
+        json={"code": "goodcode", "label": "Good", "extra_credits": 5},
+    )
+
+    for idx in range(5):
+        bad = await client.post("/api/referral", headers=tg_headers, json={"code": f"nope{idx}"})
+        assert bad.status_code == 404 and bad.json()["detail"] == "invalid_code"
+
+    # 6th attempt is locked out for the 5-minute window even with a valid code.
+    locked = await client.post("/api/referral", headers=tg_headers, json={"code": "goodcode"})
+    assert locked.status_code == 429 and locked.json()["detail"] == "rate_limited"
+    assert int(locked.headers["retry-after"]) > 0
+
+    locked_link = await client.get("/api/ref/goodcode", headers=tg_headers, follow_redirects=False)
+    assert locked_link.status_code == 302
+    assert locked_link.headers["location"] == "/?ref=rate_limited"
 
 
 async def test_telegram_grant_measurement_and_global_cap(make_client):

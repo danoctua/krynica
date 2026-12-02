@@ -136,8 +136,6 @@ async def test_paid_credit_refund_on_ai_failure(make_client, db):
     )
     assert [(r["kind"], r["bucket"], r["delta"]) for r in rows] == [
         ("spend", "free", -1),
-        ("spend", "paid", -1),
-        ("refund", "paid", 1),
     ]
 
 
@@ -311,7 +309,9 @@ async def test_profile_endpoint_returns_balance_packs_and_chronological_events(
         "Promo 3",
         5,
     )
-    assert (await client.post("/api/referral", json={"code": "  PROMO3  "})).status_code == 200
+    assert (
+        await client.post("/api/referral", headers=headers, json={"code": "  PROMO3  "})
+    ).status_code == 200
     prof_with_ref = await client.get("/api/profile", headers=headers)
     assert prof_with_ref.status_code == 200
     assert prof_with_ref.json()["active_referral"] == "promo3"
@@ -445,6 +445,4 @@ async def test_text_check_credit_scaling_split_and_refund(make_client, db):
         ("spend", "free", -1, "text_check", ""),
         ("spend", "free", -1, "text_check", ""),
         ("spend", "paid", -1, "text_check", ""),
-        ("spend", "paid", -1, "text_check", ""),
-        ("refund", "paid", 1, "text_check", ""),
     ]

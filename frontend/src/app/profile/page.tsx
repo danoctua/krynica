@@ -168,7 +168,9 @@ export default function ProfilePage() {
       setPromoNotice(t.profilePromoSuccess);
       await refreshAll();
     } catch (err) {
-      if (err instanceof ApiError && (err.status === 404 || err.detail === "invalid_code")) {
+      if (err instanceof ApiError && err.status === 429) {
+        setPromoError(t.profilePromoRateLimited);
+      } else if (err instanceof ApiError && (err.status === 404 || err.detail === "invalid_code")) {
         setPromoError(t.profilePromoInvalid);
       } else {
         setPromoError(t.profilePromoError);
@@ -336,44 +338,50 @@ export default function ProfilePage() {
 
             <section className="flex flex-col gap-3 rounded-card border border-line bg-raised p-5 md:p-6">
               <h2 className="text-base font-medium text-ink">{t.profilePromoTitle}</h2>
-              {data.active_referral && (
-                <div className="flex items-center justify-between gap-3 border-b border-line pb-3 text-sm">
-                  <span className="truncate text-ink">
-                    {t.profilePromoActive(data.active_referral)}
-                  </span>
-                  <button
-                    type="button"
-                    disabled={promoSubmitting}
-                    onClick={onClearPromo}
-                    className="shrink-0 font-medium text-rust hover:text-rust-hover disabled:opacity-50"
-                  >
-                    {t.profilePromoClear}
-                  </button>
-                </div>
+              {!credits.user ? (
+                <p className="text-sm leading-relaxed text-muted">{t.profilePromoNeedLogin}</p>
+              ) : (
+                <>
+                  {data.active_referral && (
+                    <div className="flex items-center justify-between gap-3 border-b border-line pb-3 text-sm">
+                      <span className="truncate text-ink">
+                        {t.profilePromoActive(data.active_referral)}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={promoSubmitting}
+                        onClick={onClearPromo}
+                        className="shrink-0 font-medium text-rust hover:text-rust-hover disabled:opacity-50"
+                      >
+                        {t.profilePromoClear}
+                      </button>
+                    </div>
+                  )}
+                  <form onSubmit={onSubmitPromo} className="flex gap-2">
+                    <input
+                      type="text"
+                      value={promoCode}
+                      disabled={promoSubmitting}
+                      onChange={(e) => setPromoCode(e.target.value)}
+                      placeholder={t.profilePromoPlaceholder}
+                      aria-label={t.profilePromoTitle}
+                      autoCapitalize="none"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      className="h-11 min-w-0 flex-1 rounded-control border border-line-strong bg-paper px-3 text-sm text-ink placeholder:text-muted focus:outline-2 focus:outline-offset-2 focus:outline-rust"
+                    />
+                    <button
+                      type="submit"
+                      disabled={promoSubmitting || !promoCode.trim()}
+                      className="flex h-11 shrink-0 items-center justify-center rounded-control border border-line-strong bg-paper px-4 text-sm font-medium text-ink hover:bg-raised disabled:opacity-50"
+                    >
+                      {promoSubmitting ? "…" : t.profilePromoApply}
+                    </button>
+                  </form>
+                  {promoNotice && <p className="text-sm text-yes-fg">{promoNotice}</p>}
+                  {promoError && <p className="text-sm text-rust">{promoError}</p>}
+                </>
               )}
-              <form onSubmit={onSubmitPromo} className="flex gap-2">
-                <input
-                  type="text"
-                  value={promoCode}
-                  disabled={promoSubmitting}
-                  onChange={(e) => setPromoCode(e.target.value)}
-                  placeholder={t.profilePromoPlaceholder}
-                  aria-label={t.profilePromoTitle}
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  className="h-11 min-w-0 flex-1 rounded-control border border-line-strong bg-paper px-3 text-sm text-ink placeholder:text-muted focus:outline-2 focus:outline-offset-2 focus:outline-rust"
-                />
-                <button
-                  type="submit"
-                  disabled={promoSubmitting || !promoCode.trim()}
-                  className="flex h-11 shrink-0 items-center justify-center rounded-control border border-line-strong bg-paper px-4 text-sm font-medium text-ink hover:bg-raised disabled:opacity-50"
-                >
-                  {promoSubmitting ? "…" : t.profilePromoApply}
-                </button>
-              </form>
-              {promoNotice && <p className="text-sm text-yes-fg">{promoNotice}</p>}
-              {promoError && <p className="text-sm text-rust">{promoError}</p>}
             </section>
           </div>
 
