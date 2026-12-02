@@ -45,6 +45,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const version = new URLSearchParams({
     v: data?.dataset ?? "0",
     ai: data?.ai_cached?.likely_origin ?? "0",
+    og: "3",
   });
   if (metaMode !== DEFAULT_MODE) version.set("mode", metaMode);
   const image = {
