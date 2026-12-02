@@ -8,11 +8,12 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import logs
-from app.api import admin, ai, auth, check, health, home
+from app.api import admin, ai, auth, check, health, home, payments
 from app.core.normalize import InvalidWord
 from app.db import make_engine, make_sessionmaker
 from app.services import ratelimit
 from app.services.ai import AiClient, Analyzer, make_client
+from app.services.payments import HttpTelegramBotClient, TelegramBotClient
 from app.settings import Settings, get_settings
 
 log = logging.getLogger("krynica.api")
@@ -20,7 +21,11 @@ log = logging.getLogger("krynica.api")
 _DEFAULT = object()
 
 
-def create_app(settings: Settings | None = None, ai_client: AiClient | None = _DEFAULT) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    ai_client: AiClient | None = _DEFAULT,
+    telegram_bot: TelegramBotClient | None = None,
+) -> FastAPI:
     settings = settings or get_settings()
     logs.configure()
     engine = make_engine(settings)
@@ -42,6 +47,7 @@ def create_app(settings: Settings | None = None, ai_client: AiClient | None = _D
     app.state.sessions = sessions
     client = make_client(settings) if ai_client is _DEFAULT else ai_client
     app.state.analyzer = Analyzer(settings, sessions, client)
+    app.state.telegram_bot = telegram_bot or HttpTelegramBotClient()
 
     @app.middleware("http")
     async def access_log(request: Request, call_next):
@@ -87,6 +93,7 @@ def create_app(settings: Settings | None = None, ai_client: AiClient | None = _D
     app.include_router(check.router)
     app.include_router(ai.router)
     app.include_router(auth.router)
+    app.include_router(payments.router)
     app.include_router(admin.router)
     app.include_router(home.router)
     app.include_router(health.router)

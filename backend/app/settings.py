@@ -40,6 +40,7 @@ class Settings(DatabaseSettings):
     forwarded_allow_ips: str = "127.0.0.1"
     telegram_bot_token: str = ""
     telegram_bot_username: str = ""
+    telegram_webhook_secret: str = ""
     admin_telegram_ids: str = ""
 
     @property

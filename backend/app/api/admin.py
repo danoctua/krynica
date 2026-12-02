@@ -9,6 +9,7 @@ from sqlalchemy import select
 from app.models import AiCredit, AiRate, ReferralCode, TelegramGrant
 from app.schemas import (
     AdminOverview,
+    CreditEventOut,
     ReferralCodeCreate,
     ReferralCodeOut,
     ReferralCodeUpdate,
@@ -16,6 +17,7 @@ from app.schemas import (
     TelegramGrantOut,
     TelegramGrantUpdate,
 )
+from app.services import credits
 from app.services.credits import week_start
 from app.services.telegram import TelegramUser, telegram_user_from_request
 
@@ -228,3 +230,14 @@ async def delete_telegram_grant(
             raise HTTPException(status_code=404, detail="not_found")
         await session.delete(row)
     return Response(status_code=204)
+
+
+@router.get("/credit-logs", response_model=list[CreditEventOut])
+async def admin_credit_logs(
+    request: Request,
+    limit: int = 50,
+    _: TelegramUser = Depends(require_admin),
+):
+    bounded = max(1, min(limit, 200))
+    async with request.app.state.sessions() as session:
+        return await credits.all_recent_events(session, limit=bounded)

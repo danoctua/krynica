@@ -9,7 +9,7 @@ from datetime import UTC, date, datetime, timedelta
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.schemas import Credits
+from app.schemas import CreditEventOut, Credits
 from app.services.visitors import visitor
 
 _RESERVE = text(
@@ -73,3 +73,140 @@ async def reserve(session: AsyncSession, subject: str, limit: int, now: datetime
 
 async def refund(session: AsyncSession, subject: str, now: datetime) -> None:
     await session.execute(_REFUND, {"subject": subject, "week": week_start(now)})
+
+
+async def paid_balance(session: AsyncSession, telegram_user_id: int) -> int:
+    val = await session.scalar(
+        text("SELECT paid_credits FROM users WHERE telegram_user_id = :id"),
+        {"id": telegram_user_id},
+    )
+    return int(val or 0)
+
+
+async def reserve_paid(session: AsyncSession, telegram_user_id: int) -> int | None:
+    val = await session.scalar(
+        text(
+            "UPDATE users SET paid_credits = paid_credits - 1 "
+            "WHERE telegram_user_id = :id AND paid_credits > 0 RETURNING paid_credits"
+        ),
+        {"id": telegram_user_id},
+    )
+    return int(val) if val is not None else None
+
+
+async def refund_paid(session: AsyncSession, telegram_user_id: int) -> None:
+    await session.execute(
+        text("UPDATE users SET paid_credits = paid_credits + 1 WHERE telegram_user_id = :id"),
+        {"id": telegram_user_id},
+    )
+
+
+async def add_paid(session: AsyncSession, telegram_user_id: int, amount: int) -> int:
+    val = await session.scalar(
+        text(
+            "INSERT INTO users (telegram_user_id, paid_credits, last_seen_at) "
+            "VALUES (:id, :amount, now()) "
+            "ON CONFLICT (telegram_user_id) DO UPDATE SET "
+            "paid_credits = users.paid_credits + :amount, "
+            "last_seen_at = now() "
+            "RETURNING paid_credits"
+        ),
+        {"id": telegram_user_id, "amount": amount},
+    )
+    return int(val or 0)
+
+
+async def log_event(
+    session: AsyncSession,
+    *,
+    subject: str,
+    telegram_user_id: int | None,
+    kind: str,
+    bucket: str,
+    delta: int,
+    action: str = "",
+    ref: str = "",
+) -> None:
+    await session.execute(
+        text(
+            "INSERT INTO credit_events "
+            "(subject, telegram_user_id, kind, bucket, delta, action, ref) "
+            "VALUES (:subject, :tg_id, :kind, :bucket, :delta, :action, :ref)"
+        ),
+        {
+            "subject": subject,
+            "tg_id": telegram_user_id,
+            "kind": kind,
+            "bucket": bucket,
+            "delta": delta,
+            "action": action,
+            "ref": ref,
+        },
+    )
+
+
+async def recent_events(
+    session: AsyncSession,
+    *,
+    subject: str,
+    telegram_user_id: int | None = None,
+    limit: int = 50,
+) -> list[CreditEventOut]:
+    if telegram_user_id is not None:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT id, kind, bucket, delta, action, ref, created_at "
+                    "FROM credit_events WHERE telegram_user_id = :tg_id "
+                    "ORDER BY created_at DESC, id DESC LIMIT :limit"
+                ),
+                {"tg_id": telegram_user_id, "limit": limit},
+            )
+        ).all()
+    else:
+        rows = (
+            await session.execute(
+                text(
+                    "SELECT id, kind, bucket, delta, action, ref, created_at "
+                    "FROM credit_events WHERE subject = :subject "
+                    "ORDER BY created_at DESC, id DESC LIMIT :limit"
+                ),
+                {"subject": subject, "limit": limit},
+            )
+        ).all()
+    return [
+        CreditEventOut(
+            id=r.id,
+            kind=r.kind,
+            bucket=r.bucket,
+            delta=r.delta,
+            action=r.action,
+            ref=r.ref,
+            created_at=r.created_at,
+        )
+        for r in rows
+    ]
+
+
+async def all_recent_events(session: AsyncSession, *, limit: int = 50) -> list[CreditEventOut]:
+    rows = (
+        await session.execute(
+            text(
+                "SELECT id, kind, bucket, delta, action, ref, created_at "
+                "FROM credit_events ORDER BY created_at DESC, id DESC LIMIT :limit"
+            ),
+            {"limit": limit},
+        )
+    ).all()
+    return [
+        CreditEventOut(
+            id=r.id,
+            kind=r.kind,
+            bucket=r.bucket,
+            delta=r.delta,
+            action=r.action,
+            ref=r.ref,
+            created_at=r.created_at,
+        )
+        for r in rows
+    ]

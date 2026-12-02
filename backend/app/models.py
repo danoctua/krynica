@@ -1,9 +1,10 @@
 """SQLAlchemy 2.0 mapping of the schema created by the Alembic migrations."""
 
+import uuid
 from datetime import date, datetime
 
 from sqlalchemy import BigInteger, ForeignKey, SmallInteger, Text, func
-from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP
+from sqlalchemy.dialects.postgresql import JSONB, TIMESTAMP, UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
@@ -153,3 +154,34 @@ class User(Base):
     last_seen_at: Mapped[datetime] = mapped_column(
         TIMESTAMP(timezone=True), server_default=func.now()
     )
+
+
+class CreditEvent(Base):
+    __tablename__ = "credit_events"
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    subject: Mapped[str]
+    telegram_user_id: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    kind: Mapped[str]
+    bucket: Mapped[str]
+    delta: Mapped[int]
+    action: Mapped[str] = mapped_column(default="")
+    ref: Mapped[str] = mapped_column(default="")
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now()
+    )
+
+
+class StarPayment(Base):
+    __tablename__ = "star_payments"
+    id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)
+    telegram_user_id: Mapped[int] = mapped_column(BigInteger)
+    pack_id: Mapped[str]
+    payload: Mapped[str] = mapped_column(unique=True)
+    credits_amount: Mapped[int]
+    stars_amount: Mapped[int]
+    status: Mapped[str] = mapped_column(default="pending")
+    telegram_payment_charge_id: Mapped[str | None] = mapped_column(unique=True, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now()
+    )
+    paid_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)

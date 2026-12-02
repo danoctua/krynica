@@ -123,10 +123,45 @@ export interface Credits {
   enabled: boolean;
   limit: number;
   remaining: number;
+  free_remaining?: number;
+  paid_remaining?: number;
   resets_at: string;
   is_admin?: boolean;
   user?: AuthUser | null;
   bot_username?: string | null;
+}
+
+export type CreditEventKind = "spend" | "refund" | "purchase" | "stars_refund";
+export type CreditBucket = "free" | "paid";
+
+export interface CreditEvent {
+  id: number;
+  kind: CreditEventKind;
+  bucket: CreditBucket;
+  delta: number;
+  action: string;
+  ref: string;
+  created_at: string;
+}
+
+export interface StarPack {
+  id: string;
+  credits: number;
+  stars: number;
+  title: string;
+}
+
+export interface InvoiceResponse {
+  invoice_url: string;
+  payment_id: string;
+  pack: StarPack;
+}
+
+export interface ProfileResponse {
+  credits: Credits;
+  packs: StarPack[];
+  stars_enabled: boolean;
+  events: CreditEvent[];
 }
 
 export interface ReferralCode {

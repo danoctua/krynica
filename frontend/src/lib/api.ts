@@ -5,8 +5,10 @@ import type {
   AutocompleteResponse,
   CheckResponse,
   Credits,
+  InvoiceResponse,
   Mode,
   Popular,
+  ProfileResponse,
   ReferralCode,
   Standard,
   TelegramGrant,
@@ -102,6 +104,18 @@ export function loginWithTelegram(payload: TelegramLoginPayload): Promise<Credit
 
 export function logoutTelegram(): Promise<Credits> {
   return request("/api/auth/logout", { method: "POST" });
+}
+
+export function getProfile(signal?: AbortSignal): Promise<ProfileResponse> {
+  return request("/api/profile", { signal, cache: "no-store" });
+}
+
+export function createStarsInvoice(packId: string): Promise<InvoiceResponse> {
+  return request("/api/payments/stars/invoice", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pack_id: packId }),
+  });
 }
 
 export function getWordOfDay(init: RequestInit = {}): Promise<WordOfDay> {

@@ -151,10 +151,50 @@ class Credits(BaseModel):
     enabled: bool = True
     limit: int
     remaining: int
+    free_remaining: int = 0
+    paid_remaining: int = 0
     resets_at: datetime
     is_admin: bool = False
     user: AuthUser | None = None
     bot_username: str | None = None
+
+
+CreditEventKind = Literal["spend", "refund", "purchase", "stars_refund"]
+CreditBucket = Literal["free", "paid"]
+
+
+class CreditEventOut(BaseModel):
+    id: int
+    kind: CreditEventKind
+    bucket: CreditBucket
+    delta: int
+    action: str
+    ref: str
+    created_at: datetime
+
+
+class StarPackOut(BaseModel):
+    id: str
+    credits: int
+    stars: int
+    title: str
+
+
+class InvoiceRequest(BaseModel):
+    pack_id: str = Field(min_length=1, max_length=32)
+
+
+class InvoiceResponse(BaseModel):
+    invoice_url: str
+    payment_id: str
+    pack: StarPackOut
+
+
+class ProfileResponse(BaseModel):
+    credits: Credits
+    packs: list[StarPackOut]
+    stars_enabled: bool
+    events: list[CreditEventOut]
 
 
 TextStatus = Literal["ok", "wrong_standard", "russian", "nonstandard", "unknown"]

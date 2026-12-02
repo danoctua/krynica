@@ -77,12 +77,16 @@ async def make_client(database, db):
     opened = []
     await db.execute(
         "TRUNCATE ai_cache, ai_rate, ai_credits, word_of_day, search_hits, hidden_words, "
-        "referral_codes, telegram_grants, users"
+        "referral_codes, telegram_grants, users, credit_events, star_payments"
     )
 
-    def factory(ai_client=None, ip="127.0.0.1", **overrides) -> httpx.AsyncClient:
+    def factory(
+        ai_client=None, ip="127.0.0.1", telegram_bot=None, **overrides
+    ) -> httpx.AsyncClient:
         """`ip` is the visitor's address as the API sees it."""
-        app = create_app(make_settings(database, **overrides), ai_client=ai_client)
+        app = create_app(
+            make_settings(database, **overrides), ai_client=ai_client, telegram_bot=telegram_bot
+        )
         transport = httpx.ASGITransport(app=app, client=(ip, 50000))
         client = httpx.AsyncClient(transport=transport, base_url="http://test")
         opened.append((client, app))

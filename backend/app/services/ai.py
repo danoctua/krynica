@@ -290,6 +290,17 @@ class Analyzer:
             return f"cid:{visitor_id}", base, ip_cap
         return self._subject(client_ip, now), base, ip_cap
 
+    def _attach_meta(self, balance: Credits, tg_user: TelegramUser | None) -> Credits:
+        if tg_user is not None:
+            balance.user = AuthUser(
+                id=tg_user.id,
+                username=tg_user.username,
+                first_name=tg_user.first_name,
+                photo_url=tg_user.photo_url,
+            )
+        balance.bot_username = self.settings.telegram_bot_username.lstrip("@") or None
+        return balance
+
     async def _balance(
         self,
         session: AsyncSession,
@@ -300,15 +311,21 @@ class Analyzer:
         *,
         enabled: bool = True,
         is_admin: bool = False,
+        tg_user: TelegramUser | None = None,
     ) -> Credits:
         balance = await credits.status(session, subject, limit, now, enabled=enabled)
+        free_rem = balance.remaining
         ip_limit = self.settings.ai_ip_credits_per_week
         if ip_cap_subject and ip_limit > 0:
             ip_used = await credits.used(session, ip_cap_subject, now)
             ip_remaining = max(0, ip_limit - ip_used)
-            balance.remaining = min(balance.remaining, ip_remaining)
+            free_rem = min(free_rem, ip_remaining)
+        paid_rem = await credits.paid_balance(session, tg_user.id) if tg_user is not None else 0
+        balance.free_remaining = free_rem
+        balance.paid_remaining = paid_rem
+        balance.remaining = free_rem + paid_rem
         balance.is_admin = is_admin
-        return balance
+        return self._attach_meta(balance, tg_user)
 
     async def _reserve(
         self,
@@ -319,29 +336,78 @@ class Analyzer:
         now: datetime,
         *,
         is_admin: bool = False,
-    ) -> Credits:
-        try:
-            balance = await credits.reserve(session, subject, limit, now)
-        except credits.NoCredits as spent:
-            spent.credits.is_admin = is_admin
-            raise
+        tg_user: TelegramUser | None = None,
+        action: str = "",
+        ref: str = "",
+    ) -> tuple[Credits, str]:
         ip_limit = self.settings.ai_ip_credits_per_week
-        if ip_cap_subject and ip_limit > 0:
-            try:
-                ip_balance = await credits.reserve(session, ip_cap_subject, ip_limit, now)
-            except credits.NoCredits as spent:
-                raise credits.NoCredits(
-                    Credits(
-                        enabled=True,
-                        limit=limit,
-                        remaining=0,
-                        resets_at=spent.credits.resets_at,
-                        is_admin=is_admin,
+        tg_user_id = tg_user.id if tg_user is not None else None
+        try:
+            async with session.begin_nested():
+                balance = await credits.reserve(session, subject, limit, now)
+                free_rem = balance.remaining
+                if ip_cap_subject and ip_limit > 0:
+                    ip_balance = await credits.reserve(session, ip_cap_subject, ip_limit, now)
+                    free_rem = min(free_rem, ip_balance.remaining)
+        except credits.NoCredits as spent:
+            if tg_user_id is not None:
+                new_paid = await credits.reserve_paid(session, tg_user_id)
+                if new_paid is not None:
+                    await credits.log_event(
+                        session,
+                        subject=subject,
+                        telegram_user_id=tg_user_id,
+                        kind="spend",
+                        bucket="paid",
+                        delta=-1,
+                        action=action,
+                        ref=ref,
                     )
-                ) from spent
-            balance.remaining = min(balance.remaining, ip_balance.remaining)
+                    return (
+                        self._attach_meta(
+                            Credits(
+                                enabled=True,
+                                limit=limit,
+                                remaining=new_paid,
+                                free_remaining=0,
+                                paid_remaining=new_paid,
+                                resets_at=credits.resets_at(now),
+                                is_admin=is_admin,
+                            ),
+                            tg_user,
+                        ),
+                        "paid",
+                    )
+            exhausted = self._attach_meta(
+                Credits(
+                    enabled=True,
+                    limit=limit,
+                    remaining=0,
+                    free_remaining=0,
+                    paid_remaining=0,
+                    resets_at=spent.credits.resets_at,
+                    is_admin=is_admin,
+                ),
+                tg_user,
+            )
+            raise credits.NoCredits(exhausted) from spent
+
+        paid_rem = await credits.paid_balance(session, tg_user_id) if tg_user_id is not None else 0
+        balance.free_remaining = free_rem
+        balance.paid_remaining = paid_rem
+        balance.remaining = free_rem + paid_rem
         balance.is_admin = is_admin
-        return balance
+        await credits.log_event(
+            session,
+            subject=subject,
+            telegram_user_id=tg_user_id,
+            kind="spend",
+            bucket="free",
+            delta=-1,
+            action=action,
+            ref=ref,
+        )
+        return self._attach_meta(balance, tg_user), "free"
 
     async def credits_for(
         self,
@@ -359,7 +425,7 @@ class Analyzer:
             subject, limit, ip_cap_subject = await self.resolve_quota(
                 session, client_ip, referral_code, tg_user, now, visitor_id=visitor_id
             )
-            balance = await self._balance(
+            return await self._balance(
                 session,
                 subject,
                 limit,
@@ -367,16 +433,8 @@ class Analyzer:
                 now,
                 enabled=self.client is not None,
                 is_admin=self._is_admin(tg_user),
+                tg_user=tg_user,
             )
-        if tg_user is not None:
-            balance.user = AuthUser(
-                id=tg_user.id,
-                username=tg_user.username,
-                first_name=tg_user.first_name,
-                photo_url=tg_user.photo_url,
-            )
-        balance.bot_username = self.settings.telegram_bot_username.lstrip("@") or None
-        return balance
 
     async def analyze(
         self,
@@ -389,6 +447,7 @@ class Analyzer:
     ) -> AiResponse:
         now = datetime.now(UTC)
         is_admin = self._is_admin(tg_user)
+        tg_user_id = tg_user.id if tg_user is not None else None
         async with self.sessions() as session:
             subject, limit, ip_cap_subject = await self.resolve_quota(
                 session, client_ip, referral_code, tg_user, now, visitor_id=visitor_id
@@ -403,6 +462,7 @@ class Analyzer:
                     now,
                     enabled=self.client is not None,
                     is_admin=is_admin,
+                    tg_user=tg_user,
                 )
                 return await self._respond(session, entry, cached=True, balance=balance)
         if self.client is None:
@@ -412,21 +472,45 @@ class Analyzer:
             subject, limit, ip_cap_subject = await self.resolve_quota(
                 session, client_ip, referral_code, tg_user, now, visitor_id=visitor_id
             )
-            balance = await self._reserve(
-                session, subject, limit, ip_cap_subject, now, is_admin=is_admin
+            balance, bucket = await self._reserve(
+                session,
+                subject,
+                limit,
+                ip_cap_subject,
+                now,
+                is_admin=is_admin,
+                tg_user=tg_user,
+                action="word_analyze",
+                ref=key,
             )
             await ratelimit.consume_global(session, self.settings.ai_global_per_day, now)
         try:
             response, fresh = await self._answer(key, balance)
         except AiFailed:
             await self._refund(
-                subject, now, release_global=False, ip_cap_subject=ip_cap_subject
+                subject,
+                now,
+                release_global=False,
+                ip_cap_subject=ip_cap_subject,
+                bucket=bucket,
+                tg_user_id=tg_user_id,
+                action="word_analyze",
+                ref=key,
             )
             raise
         except asyncio.CancelledError:
             # Nothing was stored, so nothing was bought. Shielded: the task is being cancelled.
             refund = asyncio.ensure_future(
-                self._refund(subject, now, release_global=False, ip_cap_subject=ip_cap_subject)
+                self._refund(
+                    subject,
+                    now,
+                    release_global=False,
+                    ip_cap_subject=ip_cap_subject,
+                    bucket=bucket,
+                    tg_user_id=tg_user_id,
+                    action="word_analyze",
+                    ref=key,
+                )
             )
             self._pending.add(refund)
             refund.add_done_callback(self._pending.discard)
@@ -435,11 +519,24 @@ class Analyzer:
         if not fresh:
             # Another request answered this word while we waited: nothing was spent.
             await self._refund(
-                subject, now, release_global=True, ip_cap_subject=ip_cap_subject
+                subject,
+                now,
+                release_global=True,
+                ip_cap_subject=ip_cap_subject,
+                bucket=bucket,
+                tg_user_id=tg_user_id,
+                action="word_analyze",
+                ref=key,
             )
             async with self.sessions() as session:
                 response.credits = await self._balance(
-                    session, subject, limit, ip_cap_subject, now, is_admin=is_admin
+                    session,
+                    subject,
+                    limit,
+                    ip_cap_subject,
+                    now,
+                    is_admin=is_admin,
+                    tg_user=tg_user,
                 )
         return response
 
@@ -450,11 +547,28 @@ class Analyzer:
         *,
         release_global: bool,
         ip_cap_subject: str | None = None,
+        bucket: str = "free",
+        tg_user_id: int | None = None,
+        action: str = "",
+        ref: str = "",
     ) -> None:
         async with self.sessions() as session, session.begin():
-            await credits.refund(session, subject, now)
-            if ip_cap_subject is not None:
-                await credits.refund(session, ip_cap_subject, now)
+            if bucket == "paid" and tg_user_id is not None:
+                await credits.refund_paid(session, tg_user_id)
+            else:
+                await credits.refund(session, subject, now)
+                if ip_cap_subject is not None:
+                    await credits.refund(session, ip_cap_subject, now)
+            await credits.log_event(
+                session,
+                subject=subject,
+                telegram_user_id=tg_user_id,
+                kind="refund",
+                bucket=bucket,
+                delta=1,
+                action=action,
+                ref=ref,
+            )
             if release_global:
                 await ratelimit.release_global(session, now)
 

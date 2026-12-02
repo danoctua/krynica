@@ -422,6 +422,8 @@ async def check_text_ai(
 ) -> TextAiResponse:
     now = datetime.now(UTC)
     is_admin = analyzer._is_admin(tg_user)
+    tg_user_id = tg_user.id if tg_user is not None else None
+    text_ref = str(len(text))
     async with analyzer.sessions() as session:
         scan = await scan_text(session, text, standard)
     if analyzer.client is None:
@@ -431,8 +433,16 @@ async def check_text_ai(
         subject, limit, ip_cap_subject = await analyzer.resolve_quota(
             session, client_ip, referral_code, tg_user, now, visitor_id=visitor_id
         )
-        balance = await analyzer._reserve(
-            session, subject, limit, ip_cap_subject, now, is_admin=is_admin
+        balance, bucket = await analyzer._reserve(
+            session,
+            subject,
+            limit,
+            ip_cap_subject,
+            now,
+            is_admin=is_admin,
+            tg_user=tg_user,
+            action="text_check",
+            ref=text_ref,
         )
         await ratelimit.consume_global(session, analyzer.settings.ai_global_per_day, now)
 
@@ -465,13 +475,27 @@ async def check_text_ai(
                 raise AiFailed
     except AiFailed:
         await analyzer._refund(
-            subject, now, release_global=False, ip_cap_subject=ip_cap_subject
+            subject,
+            now,
+            release_global=False,
+            ip_cap_subject=ip_cap_subject,
+            bucket=bucket,
+            tg_user_id=tg_user_id,
+            action="text_check",
+            ref=text_ref,
         )
         raise
     except asyncio.CancelledError:
         refund = asyncio.ensure_future(
             analyzer._refund(
-                subject, now, release_global=False, ip_cap_subject=ip_cap_subject
+                subject,
+                now,
+                release_global=False,
+                ip_cap_subject=ip_cap_subject,
+                bucket=bucket,
+                tg_user_id=tg_user_id,
+                action="text_check",
+                ref=text_ref,
             )
         )
         analyzer._pending.add(refund)

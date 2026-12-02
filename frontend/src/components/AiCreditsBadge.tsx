@@ -2,6 +2,7 @@
 
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { logoutTelegram } from "@/lib/api";
@@ -99,6 +100,15 @@ export function OutOfCreditsPopover({
             {t.aiCreditsResetLabel}:{" "}
             <span className="text-ink">{formatResetDate(credits.resets_at)}</span>
           </p>
+          <div className="mt-2.5 border-t border-line pt-2.5">
+            <Link
+              href="/profile"
+              onClick={onClose}
+              className="text-xs font-medium text-rust hover:text-rust-hover"
+            >
+              {t.profileLink} →
+            </Link>
+          </div>
           {!inTelegram && !credits.user && botUsername && (
             <div className="mt-2.5 flex flex-col gap-2 border-t border-line pt-2.5">
               <p className="text-xs leading-relaxed text-muted">{t.tgLoginHint}</p>
@@ -182,7 +192,9 @@ export function AiCreditsBadge() {
       >
         <SparkleIcon size={14} />
         <span>
-          {credits.remaining}/{credits.limit}
+          {(credits.paid_remaining ?? 0) > 0
+            ? `${credits.free_remaining ?? 0}+${credits.paid_remaining}`
+            : `${credits.remaining}/${credits.limit}`}
         </span>
       </button>
 
@@ -223,6 +235,20 @@ export function AiCreditsBadge() {
               {t.aiCreditsResetLabel}:{" "}
               <span className="text-ink">{formatResetDate(credits.resets_at)}</span>
             </p>
+            {(credits.paid_remaining ?? 0) > 0 && (
+              <p className="mt-1 text-xs text-muted">
+                {t.profilePaidSummary(credits.paid_remaining ?? 0)}
+              </p>
+            )}
+            <div className="mt-2.5 border-t border-line pt-2.5">
+              <Link
+                href="/profile"
+                onClick={() => setOpen(false)}
+                className="text-xs font-medium text-rust hover:text-rust-hover"
+              >
+                {t.profileLink} →
+              </Link>
+            </div>
             {credits.user ? (
               <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-line pt-2.5 text-xs">
                 <span className="truncate text-muted">
