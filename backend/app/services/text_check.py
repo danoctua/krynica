@@ -88,7 +88,7 @@ class GeminiTextEdit(BaseModel):
 
 
 class GeminiTextAnswer(BaseModel):
-    corrected_text: str = Field(min_length=1, max_length=2000)
+    corrected_text: str = Field(min_length=1, max_length=6000)
     edits: list[GeminiTextEdit] = []
 
 

@@ -3,7 +3,7 @@ import json
 from datetime import UTC, datetime, timedelta
 
 from app.services import credits, ratelimit, visitors
-from app.services.ai import FakeClient
+from app.services.ai import FakeClient, prune_stale_cache
 from app.sources import SOURCES
 
 ANSWER = {
@@ -264,6 +264,26 @@ async def test_old_records_are_deleted(make_client, db):
     assert await db.fetchval("SELECT count(*) FROM ai_rate") == 1
     assert await db.fetchval("SELECT count(*) FROM search_hits") == 1
     assert await db.fetchval("SELECT count(*) FROM ai_credits") == 1
+
+
+async def test_prune_stale_cache_removes_old_prompt_versions(make_client, db):
+    client = make_client(StubClient())
+    payload = json.dumps(ANSWER, ensure_ascii=False)
+    await db.execute(
+        "INSERT INTO ai_cache (normalized_word, prompt_version, model, response_json) VALUES "
+        "('друже', 'v1', 'm', $1::jsonb), "
+        "('мейсца', 'v1-fake', 'm', $1::jsonb), "
+        "('друже', 'v2', 'm', $1::jsonb)",
+        payload,
+    )
+    async with client._transport.app.state.sessions() as session:
+        deleted = await prune_stale_cache(session, "v2")
+    assert deleted == 2
+    remaining = await db.fetch(
+        "SELECT normalized_word, prompt_version FROM ai_cache "
+        "ORDER BY normalized_word, prompt_version"
+    )
+    assert [(r["normalized_word"], r["prompt_version"]) for r in remaining] == [("друже", "v2")]
 
 
 def test_source_ids_are_unique():

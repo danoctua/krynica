@@ -12,7 +12,7 @@ from app.api import admin, ai, auth, check, health, home, payments
 from app.core.normalize import InvalidWord
 from app.db import make_engine, make_sessionmaker
 from app.services import ratelimit
-from app.services.ai import AiClient, Analyzer, make_client
+from app.services.ai import AiClient, Analyzer, make_client, prune_stale_cache
 from app.services.payments import HttpTelegramBotClient, TelegramBotClient
 from app.settings import Settings, get_settings
 
@@ -36,6 +36,7 @@ def create_app(
         try:
             async with sessions() as session:
                 await ratelimit.cleanup(session)
+                await prune_stale_cache(session, settings.effective_prompt_version)
         except Exception as error:  # the API still starts; /health reports the database
             log.warning("cleanup skipped: %s", type(error).__name__)
         yield
