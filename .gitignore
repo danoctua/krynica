@@ -12,3 +12,5 @@ data-cache/
 backup-*.sql*
 test-results/
 playwright-report/
+.agents/
+skills-lock.json
