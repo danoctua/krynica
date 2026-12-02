@@ -13,12 +13,13 @@ from app.schemas import CreditEventOut, Credits
 from app.services.visitors import visitor
 
 _RESERVE = text(
-    "INSERT INTO ai_credits (subject, week, used) VALUES (:subject, :week, 1) "
-    "ON CONFLICT (subject, week) DO UPDATE SET used = ai_credits.used + 1 "
-    "WHERE ai_credits.used < :limit RETURNING used"
+    "INSERT INTO ai_credits (subject, week, used) VALUES (:subject, :week, :amount) "
+    "ON CONFLICT (subject, week) DO UPDATE SET used = ai_credits.used + :amount "
+    "WHERE ai_credits.used + :amount <= :limit RETURNING used"
 )
 _REFUND = text(
-    "UPDATE ai_credits SET used = used - 1 WHERE subject = :subject AND week = :week AND used > 0"
+    "UPDATE ai_credits SET used = GREATEST(0, used - :amount) "
+    "WHERE subject = :subject AND week = :week AND used > 0"
 )
 _USED = text("SELECT used FROM ai_credits WHERE subject = :subject AND week = :week")
 
@@ -62,17 +63,25 @@ async def status(
     return _credits(limit, await used(session, subject, now), now, enabled)
 
 
-async def reserve(session: AsyncSession, subject: str, limit: int, now: datetime) -> Credits:
-    """Spend one credit, or raise NoCredits. Atomic: concurrent calls never overspend."""
-    params = {"subject": subject, "week": week_start(now), "limit": limit}
-    used = await session.scalar(_RESERVE, params) if limit > 0 else None
-    if used is None:
+async def reserve(
+    session: AsyncSession, subject: str, limit: int, now: datetime, amount: int = 1
+) -> Credits:
+    """Spend `amount` credits, or raise NoCredits. Atomic: concurrent calls never overspend."""
+    params = {"subject": subject, "week": week_start(now), "limit": limit, "amount": amount}
+    used_val = await session.scalar(_RESERVE, params) if limit >= amount and amount > 0 else None
+    if used_val is None:
         raise NoCredits(_credits(limit, limit, now))
-    return _credits(limit, used, now)
+    return _credits(limit, used_val, now)
 
 
-async def refund(session: AsyncSession, subject: str, now: datetime) -> None:
-    await session.execute(_REFUND, {"subject": subject, "week": week_start(now)})
+async def refund(
+    session: AsyncSession, subject: str, now: datetime, amount: int = 1
+) -> None:
+    if amount <= 0:
+        return
+    await session.execute(
+        _REFUND, {"subject": subject, "week": week_start(now), "amount": amount}
+    )
 
 
 async def paid_balance(session: AsyncSession, telegram_user_id: int) -> int:
@@ -83,21 +92,29 @@ async def paid_balance(session: AsyncSession, telegram_user_id: int) -> int:
     return int(val or 0)
 
 
-async def reserve_paid(session: AsyncSession, telegram_user_id: int) -> int | None:
+async def reserve_paid(
+    session: AsyncSession, telegram_user_id: int, amount: int = 1
+) -> int | None:
+    if amount <= 0:
+        return await paid_balance(session, telegram_user_id)
     val = await session.scalar(
         text(
-            "UPDATE users SET paid_credits = paid_credits - 1 "
-            "WHERE telegram_user_id = :id AND paid_credits > 0 RETURNING paid_credits"
+            "UPDATE users SET paid_credits = paid_credits - :amount "
+            "WHERE telegram_user_id = :id AND paid_credits >= :amount RETURNING paid_credits"
         ),
-        {"id": telegram_user_id},
+        {"id": telegram_user_id, "amount": amount},
     )
     return int(val) if val is not None else None
 
 
-async def refund_paid(session: AsyncSession, telegram_user_id: int) -> None:
+async def refund_paid(
+    session: AsyncSession, telegram_user_id: int, amount: int = 1
+) -> None:
+    if amount <= 0:
+        return
     await session.execute(
-        text("UPDATE users SET paid_credits = paid_credits + 1 WHERE telegram_user_id = :id"),
-        {"id": telegram_user_id},
+        text("UPDATE users SET paid_credits = paid_credits + :amount WHERE telegram_user_id = :id"),
+        {"id": telegram_user_id, "amount": amount},
     )
 
 

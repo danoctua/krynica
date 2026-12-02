@@ -410,6 +410,13 @@ def build_diff_segments(
     return segments
 
 
+TEXT_CHARS_PER_CREDIT = 200
+
+
+def text_ai_cost(text: str) -> int:
+    return max(1, (len(text.strip()) + TEXT_CHARS_PER_CREDIT - 1) // TEXT_CHARS_PER_CREDIT)
+
+
 async def check_text_ai(
     analyzer: Analyzer,
     text: str,
@@ -423,7 +430,7 @@ async def check_text_ai(
     now = datetime.now(UTC)
     is_admin = analyzer._is_admin(tg_user)
     tg_user_id = tg_user.id if tg_user is not None else None
-    text_ref = str(len(text))
+    cost = text_ai_cost(text)
     async with analyzer.sessions() as session:
         scan = await scan_text(session, text, standard)
     if analyzer.client is None:
@@ -433,7 +440,7 @@ async def check_text_ai(
         subject, limit, ip_cap_subject = await analyzer.resolve_quota(
             session, client_ip, referral_code, tg_user, now, visitor_id=visitor_id
         )
-        balance, bucket = await analyzer._reserve(
+        balance, free_spent, paid_spent = await analyzer._reserve(
             session,
             subject,
             limit,
@@ -442,11 +449,13 @@ async def check_text_ai(
             is_admin=is_admin,
             tg_user=tg_user,
             action="text_check",
-            ref=text_ref,
+            ref="",
+            cost=cost,
         )
         await ratelimit.consume_global(session, analyzer.settings.ai_global_per_day, now)
 
     prompt = build_text_prompt(text, scan)
+    max_tokens = min(8192, max(1400, len(text) * 2))
     answer: GeminiTextAnswer | None = None
     try:
         async with analyzer._slots:
@@ -459,7 +468,7 @@ async def check_text_ai(
                             prompt,
                             response_schema=GeminiTextAnswer,
                             temperature=0.1,
-                            max_output_tokens=1400,
+                            max_output_tokens=max_tokens,
                         ),
                         analyzer.settings.gemini_timeout,
                     )
@@ -479,10 +488,11 @@ async def check_text_ai(
             now,
             release_global=False,
             ip_cap_subject=ip_cap_subject,
-            bucket=bucket,
+            free_spent=free_spent,
+            paid_spent=paid_spent,
             tg_user_id=tg_user_id,
             action="text_check",
-            ref=text_ref,
+            ref="",
         )
         raise
     except asyncio.CancelledError:
@@ -492,10 +502,11 @@ async def check_text_ai(
                 now,
                 release_global=False,
                 ip_cap_subject=ip_cap_subject,
-                bucket=bucket,
+                free_spent=free_spent,
+                paid_spent=paid_spent,
                 tg_user_id=tg_user_id,
                 action="text_check",
-                ref=text_ref,
+                ref="",
             )
         )
         analyzer._pending.add(refund)

@@ -161,6 +161,9 @@ export interface ProfileResponse {
   credits: Credits;
   packs: StarPack[];
   stars_enabled: boolean;
+  stars_per_credit?: number;
+  min_credits?: number;
+  max_credits?: number;
   events: CreditEvent[];
 }
 

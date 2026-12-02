@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
 import { logoutTelegram } from "@/lib/api";
+import { formatResetDate } from "@/lib/dates";
 import { botUsernameFromUrl, TELEGRAM_URL } from "@/lib/site";
 import { t } from "@/lib/strings";
 import { useTelegram } from "@/lib/telegram";
@@ -15,31 +16,17 @@ import { useCreditsQuery } from "./AiPanel";
 import { CloseIcon, SparkleIcon } from "./icons";
 import { TelegramLoginButton } from "./TelegramLoginButton";
 
-export function formatResetDate(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  try {
-    return new Intl.DateTimeFormat("be-BY", {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
-      hour: "2-digit",
-      minute: "2-digit",
-    }).format(date);
-  } catch {
-    return date.toLocaleString();
-  }
-}
-
 export function OutOfCreditsPopover({
   open,
   onClose,
   credits,
+  requiredCredits,
   align = "right",
 }: {
   open: boolean;
   onClose: () => void;
   credits: Credits;
+  requiredCredits?: number;
   align?: "left" | "right";
 }) {
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -95,7 +82,11 @@ export function OutOfCreditsPopover({
               <CloseIcon size={14} />
             </button>
           </div>
-          <p className="text-sm font-medium text-ink">{t.aiCreditsPopupExhausted(credits.limit)}</p>
+          <p className="text-sm font-medium text-ink">
+            {requiredCredits && credits.remaining > 0 && credits.remaining < requiredCredits
+              ? t.aiCreditsNotEnough(requiredCredits, credits.remaining)
+              : t.aiCreditsPopupExhausted(credits.limit)}
+          </p>
           <p className="mt-2.5 border-t border-line pt-2 text-xs text-muted">
             {t.aiCreditsResetLabel}:{" "}
             <span className="text-ink">{formatResetDate(credits.resets_at)}</span>
@@ -184,18 +175,14 @@ export function AiCreditsBadge() {
         aria-haspopup="dialog"
         aria-label={t.aiCreditsTitle}
         onClick={() => setOpen((prev) => !prev)}
-        className={`inline-flex h-8 min-w-[62px] items-center justify-center gap-1.5 rounded-control border px-2.5 text-xs font-medium transition-colors ${
+        className={`inline-flex h-8 min-w-[52px] items-center justify-center gap-1.5 rounded-control border px-2.5 text-xs font-medium tabular-nums transition-colors ${
           exhausted
             ? "border-line bg-raised text-muted hover:border-line-strong hover:text-ink"
             : "border-ai-border/70 bg-ai-bg text-ai-fg hover:brightness-110"
         }`}
       >
         <SparkleIcon size={14} />
-        <span>
-          {(credits.paid_remaining ?? 0) > 0
-            ? `${credits.free_remaining ?? 0}+${credits.paid_remaining}`
-            : `${credits.remaining}/${credits.limit}`}
-        </span>
+        <span>{credits.remaining}</span>
       </button>
 
       <AnimatePresence>

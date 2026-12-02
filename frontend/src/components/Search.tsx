@@ -7,7 +7,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 
 import { checkWord, sendHit } from "@/lib/api";
 import { hasHit, HIT_AFTER, reportHit } from "@/lib/hits";
-import { writeModeCookieClient } from "@/lib/mode";
+import { DEFAULT_MODE, writeModeCookieClient } from "@/lib/mode";
 import { normalize, safeDecode, wordPath } from "@/lib/normalize";
 import { t } from "@/lib/strings";
 import { useTelegram } from "@/lib/telegram";
@@ -44,7 +44,7 @@ function wordFromPath(path: string): string {
 
 export function Search({
   initialKey = "",
-  initialMode = "all",
+  initialMode = DEFAULT_MODE,
   initialOverrideMode = null,
   initialData,
   home: homeSections,
@@ -208,7 +208,7 @@ export function Search({
               title={`${t.settings}: ${t.modes[savedMode]}`}
               onClick={() => setSettingsOpen((prev) => !prev)}
               className={`relative flex size-14 shrink-0 items-center justify-center rounded-control border bg-raised transition-colors md:size-[60px] ${
-                savedMode !== "all"
+                savedMode !== DEFAULT_MODE
                   ? "border-rust/60 text-rust hover:border-rust"
                   : settingsOpen
                     ? "border-line-strong bg-line/40 text-ink"
@@ -216,7 +216,7 @@ export function Search({
               }`}
             >
               <SlidersIcon size={20} />
-              {savedMode !== "all" && (
+              {savedMode !== DEFAULT_MODE && (
                 <span
                   aria-hidden="true"
                   className="absolute top-2.5 right-2.5 size-2 rounded-full bg-rust"

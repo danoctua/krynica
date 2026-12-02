@@ -7,7 +7,7 @@ import { ImageResponse } from "next/og";
 
 import { checkWord } from "@/lib/api";
 import { CACHE_TTL, cacheEnabled, fetchOpts } from "@/lib/cache";
-import { parseMode } from "@/lib/mode";
+import { DEFAULT_MODE, parseMode } from "@/lib/mode";
 import { normalize, safeDecode } from "@/lib/normalize";
 import { t } from "@/lib/strings";
 import type { CheckResponse, Mode, Origin, Standard } from "@/lib/types";
@@ -200,7 +200,7 @@ function Picture({ word, data, mode }: { word: string; data: CheckResponse | nul
 export async function GET(request: Request, context: { params: Promise<{ key: string }> }) {
   const word = normalize(safeDecode((await context.params).key));
   if (!word) return new Response("Not found", { status: 404 });
-  const mode = parseMode(new URL(request.url).searchParams.get("mode")) ?? "all";
+  const mode = parseMode(new URL(request.url).searchParams.get("mode")) ?? DEFAULT_MODE;
 
   let data: CheckResponse | null = null;
   try {

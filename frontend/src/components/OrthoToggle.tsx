@@ -6,7 +6,7 @@ import { useRef } from "react";
 import { t } from "@/lib/strings";
 import type { Mode } from "@/lib/types";
 
-const MODES: Mode[] = ["all", "official", "classical"];
+const MODES: Mode[] = ["official", "classical", "all"];
 
 export function OrthoToggle({ value, onChange }: { value: Mode; onChange: (mode: Mode) => void }) {
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);

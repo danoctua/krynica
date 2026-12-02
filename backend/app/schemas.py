@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 Status = Literal["yes", "no", "legacy", "nonstandard"]
 Mode = Literal["all", "official", "classical"]
@@ -181,7 +181,14 @@ class StarPackOut(BaseModel):
 
 
 class InvoiceRequest(BaseModel):
-    pack_id: str = Field(min_length=1, max_length=32)
+    credits: int | None = Field(default=None, ge=1, le=500)
+    pack_id: str | None = Field(default=None, min_length=1, max_length=32)
+
+    @model_validator(mode="after")
+    def require_credits_or_pack(self) -> "InvoiceRequest":
+        if self.credits is None and self.pack_id is None:
+            raise ValueError("credits or pack_id is required")
+        return self
 
 
 class InvoiceResponse(BaseModel):
@@ -194,6 +201,9 @@ class ProfileResponse(BaseModel):
     credits: Credits
     packs: list[StarPackOut]
     stars_enabled: bool
+    stars_per_credit: int = 1
+    min_credits: int = 1
+    max_credits: int = 500
     events: list[CreditEventOut]
 
 
@@ -211,7 +221,7 @@ EditCategory = Literal[
 
 
 class TextScanRequest(BaseModel):
-    text: str = Field(min_length=1, max_length=1000)
+    text: str = Field(min_length=1, max_length=4096)
     standard: Standard = "official"
 
 

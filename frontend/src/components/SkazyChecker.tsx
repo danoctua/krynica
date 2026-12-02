@@ -23,7 +23,8 @@ import { OutOfCreditsPopover } from "./AiCreditsBadge";
 import { useCredits } from "./AiPanel";
 import { CloseIcon, SparkleIcon } from "./icons";
 
-const MAX_CHARS = 1000;
+const MAX_CHARS = 4096;
+const CHARS_PER_CREDIT = 200;
 const POPUP_WIDTH = 340;
 
 const STATUS_LABEL: Record<Exclude<TextStatus, "ok">, string> = {
@@ -188,8 +189,9 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
   });
 
   const trimmed = currentText.trim();
+  const aiCost = trimmed ? Math.max(1, Math.ceil(trimmed.length / CHARS_PER_CREDIT)) : 1;
   const aiCounted = credits?.enabled === true;
-  const noCredits = aiCounted && credits.remaining === 0;
+  const noCredits = aiCounted && credits.remaining < aiCost;
   const busy = scanMut.isPending || aiMut.isPending;
 
   function returnToEdit() {
@@ -628,13 +630,14 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                 }`}
               >
                 <SparkleIcon size={16} />
-                {aiMut.isPending ? "…" : t.skazyAskAi}
+                {aiMut.isPending ? "…" : trimmed ? `${t.skazyAskAi} · ${aiCost}` : t.skazyAskAi}
               </button>
               {noCredits && credits && (
                 <OutOfCreditsPopover
                   open={limitOpen}
                   onClose={() => setLimitOpen(false)}
                   credits={credits}
+                  requiredCredits={aiCost}
                   align="right"
                 />
               )}

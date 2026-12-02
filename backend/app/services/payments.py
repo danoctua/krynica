@@ -16,6 +16,22 @@ from app.settings import Settings
 
 log = logging.getLogger("krynica.payments")
 
+MIN_PURCHASE_CREDITS = 1
+MAX_PURCHASE_CREDITS = 500
+
+
+def _credits_title(count: int) -> str:
+    mod100 = count % 100
+    mod10 = count % 10
+    if mod10 == 1 and mod100 != 11:
+        noun = "AI-запыт"
+    elif 2 <= mod10 <= 4 and not (12 <= mod100 <= 14):
+        noun = "AI-запыты"
+    else:
+        noun = "AI-запытаў"
+    return f"{count} {noun}"
+
+
 STAR_PACKS: tuple[StarPackOut, ...] = (
     StarPackOut(id="pack_1", credits=1, stars=1, title="1 AI-запыт"),
     StarPackOut(id="pack_5", credits=5, stars=5, title="5 AI-запытаў"),
@@ -135,17 +151,30 @@ async def create_stars_invoice(
     bot_client: TelegramBotClient,
     settings: Settings,
     user: TelegramUser,
-    pack_id: str,
+    *,
+    pack_id: str | None = None,
+    credits_amount: int | None = None,
 ) -> InvoiceResponse:
-    pack = STAR_PACKS_BY_ID.get(pack_id)
-    if pack is None:
-        raise ValueError("invalid_pack")
+    if credits_amount is not None:
+        if not (MIN_PURCHASE_CREDITS <= credits_amount <= MAX_PURCHASE_CREDITS):
+            raise ValueError("invalid_pack")
+        stars = credits_amount * max(1, settings.stars_per_credit)
+        pack = StarPackOut(
+            id=f"custom_{credits_amount}",
+            credits=credits_amount,
+            stars=stars,
+            title=_credits_title(credits_amount),
+        )
+    else:
+        pack = STAR_PACKS_BY_ID.get(pack_id or "")
+        if pack is None:
+            raise ValueError("invalid_pack")
     payment_id = uuid.uuid4()
     payload = f"credits:{pack.id}:{payment_id.hex}"
     invoice_url = await bot_client.create_invoice_link(
         settings.telegram_bot_token,
         title=pack.title,
-        description=f"Папаўненне балансу Крыніцы (+{pack.credits} AI-запытаў)",
+        description=f"Папаўненне балансу Крыніцы (+{pack.title})",
         payload=payload,
         stars=pack.stars,
     )

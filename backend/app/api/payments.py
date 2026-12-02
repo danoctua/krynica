@@ -44,6 +44,9 @@ async def profile(request: Request):
         credits=balance,
         packs=list(STAR_PACKS),
         stars_enabled=payments.stars_enabled(settings),
+        stars_per_credit=max(1, settings.stars_per_credit),
+        min_credits=payments.MIN_PURCHASE_CREDITS,
+        max_credits=payments.MAX_PURCHASE_CREDITS,
         events=events,
     )
     response = JSONResponse(body.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
@@ -68,7 +71,8 @@ async def create_stars_invoice_route(request: Request, body: InvoiceRequest):
             request.app.state.telegram_bot,
             settings,
             tg_user,
-            body.pack_id,
+            pack_id=body.pack_id,
+            credits_amount=body.credits,
         )
     except ValueError:
         return error(400, "invalid_pack")

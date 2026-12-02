@@ -7,7 +7,7 @@ import { Search } from "@/components/Search";
 import { checkWord } from "@/lib/api";
 import { fetchOpts } from "@/lib/cache";
 import { describe } from "@/lib/describe";
-import { MODE_COOKIE, parseMode } from "@/lib/mode";
+import { DEFAULT_MODE, MODE_COOKIE, parseMode } from "@/lib/mode";
 import { normalize, safeDecode, wordPath } from "@/lib/normalize";
 import { t } from "@/lib/strings";
 import type { CheckResponse, Mode } from "@/lib/types";
@@ -18,14 +18,16 @@ type Props = {
 };
 
 // One backend call per request, shared by the page and its metadata.
-const load = cache(async (key: string, mode: Mode = "all"): Promise<CheckResponse | undefined> => {
-  try {
-    return await checkWord(key, mode, fetchOpts());
-  } catch {
-    // The page still renders; the browser retries the lookup.
-    return undefined;
-  }
-});
+const load = cache(
+  async (key: string, mode: Mode = DEFAULT_MODE): Promise<CheckResponse | undefined> => {
+    try {
+      return await checkWord(key, mode, fetchOpts());
+    } catch {
+      // The page still renders; the browser retries the lookup.
+      return undefined;
+    }
+  },
+);
 
 async function resolve(params: Props["params"]) {
   const word = safeDecode((await params).word);
@@ -35,7 +37,7 @@ async function resolve(params: Props["params"]) {
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const { key } = await resolve(params);
   if (!key) return { title: t.notAWord };
-  const metaMode: Mode = parseMode((await searchParams).mode) ?? "all";
+  const metaMode: Mode = parseMode((await searchParams).mode) ?? DEFAULT_MODE;
   const data = await load(key, metaMode);
   const title = `${key} · ${t.siteName}`;
   const description = data ? describe(data, metaMode) : t.metaDescription;
@@ -44,7 +46,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     v: data?.dataset ?? "0",
     ai: data?.ai_cached?.likely_origin ?? "0",
   });
-  if (metaMode !== "all") version.set("mode", metaMode);
+  if (metaMode !== DEFAULT_MODE) version.set("mode", metaMode);
   const image = {
     url: `/og/${encodeURIComponent(key)}?${version}`,
     width: 1200,
@@ -74,7 +76,7 @@ export default async function WordPage({ params, searchParams }: Props) {
   const urlMode = parseMode((await searchParams).mode);
   // Stress, apostrophe and case variants all lead to one address.
   if (word !== key) permanentRedirect(wordPath(key, urlMode ?? undefined));
-  const cookieMode = parseMode((await cookies()).get(MODE_COOKIE)?.value) ?? "all";
+  const cookieMode = parseMode((await cookies()).get(MODE_COOKIE)?.value) ?? DEFAULT_MODE;
   const effectiveMode = urlMode ?? cookieMode;
   const data = await load(key, effectiveMode);
   return (

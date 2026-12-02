@@ -9,7 +9,7 @@ test("home page offers examples and asks nothing of the API", async ({ page }) =
     "placeholder",
     "Напрыклад, ровар",
   );
-  await expect(page.getByRole("radio")).toHaveText(["Усе", "Афіцыйны", "Клясычны"]);
+  await expect(page.getByRole("radio")).toHaveText(["Афіцыйны", "Клясычны", "Усе"]);
   for (const word of ["роварамі", "сьнег", "горад", "мейсца"]) {
     await expect(page.getByRole("link", { name: new RegExp(`^${word}`) })).toBeVisible();
   }
@@ -177,7 +177,7 @@ test("keyboard reaches the input, filter, share and AI action with a visible foc
 }) => {
   await page.goto(`/w/${encodeURIComponent("мейсца")}`);
   await expect(page.getByTestId("not-found")).toBeVisible();
-  const wanted = ["input", "radio:Усе", "button:Падзяліцца", "button:Разабраць з ШІ"];
+  const wanted = ["input", "radio:Афіцыйны", "button:Падзяліцца", "button:Разабраць з ШІ"];
   const seen: string[] = [];
   for (let i = 0; i < 16 && seen.length < wanted.length; i++) {
     await page.keyboard.press("Tab");
@@ -203,10 +203,10 @@ test("keyboard reaches the input, filter, share and AI action with a visible foc
   }
   expect(seen).toEqual(wanted);
   // Arrow keys move within the filter.
-  await page.getByRole("radio", { name: "Усе" }).focus();
+  await page.getByRole("radio", { name: "Афіцыйны" }).focus();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("radio", { name: "Афіцыйны" })).toBeChecked();
-  await expect(page.getByRole("radio", { name: "Афіцыйны" })).toBeFocused();
+  await expect(page.getByRole("radio", { name: "Клясычны" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Клясычны" })).toBeFocused();
 });
 
 test("tap targets are at least 44px", async ({ page }) => {

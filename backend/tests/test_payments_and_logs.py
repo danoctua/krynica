@@ -105,9 +105,9 @@ async def test_two_bucket_spending_and_credit_events(make_client, db):
         tg_id,
     )
     assert [(e["kind"], e["bucket"], e["delta"], e["action"], e["ref"]) for e in events] == [
-        ("spend", "free", -1, "word_analyze", "словаа"),
-        ("spend", "paid", -1, "word_analyze", "словаб"),
-        ("spend", "paid", -1, "word_analyze", "словав"),
+        ("spend", "free", -1, "word_analyze", ""),
+        ("spend", "paid", -1, "word_analyze", ""),
+        ("spend", "paid", -1, "word_analyze", ""),
     ]
 
 
@@ -289,6 +289,9 @@ async def test_profile_endpoint_returns_balance_packs_and_chronological_events(m
     assert prof.status_code == 200
     body = prof.json()
     assert body["stars_enabled"] is True
+    assert body["stars_per_credit"] == 1
+    assert body["min_credits"] == 1
+    assert body["max_credits"] == 500
     assert [p["id"] for p in body["packs"]] == ["pack_1", "pack_5", "pack_20"]
     assert body["credits"]["free_remaining"] == 1
     assert body["credits"]["paid_remaining"] == 1
@@ -296,4 +299,133 @@ async def test_profile_endpoint_returns_balance_packs_and_chronological_events(m
     assert [(e["kind"], e["bucket"], e["delta"]) for e in body["events"]] == [
         ("purchase", "paid", 1),
         ("spend", "free", -1),
+    ]
+
+
+async def test_custom_credits_invoice_and_validation(make_client, db):
+    tg_id = 600505
+    webhook_secret = "hook-secret-789"
+    headers = {"X-Telegram-Init-Data": sign_init_data(tg_id, username="custom_user")}
+    bot = StubTelegramBot("https://t.me/$custom10")
+    client = make_client(
+        StubClient(),
+        telegram_bot=bot,
+        telegram_bot_token=BOT_TOKEN,
+        telegram_webhook_secret=webhook_secret,
+        stars_per_credit=2,
+    )
+
+    assert (
+        await client.post("/api/payments/stars/invoice", headers=headers, json={})
+    ).status_code == 422
+    assert (
+        await client.post("/api/payments/stars/invoice", headers=headers, json={"credits": 0})
+    ).status_code == 422
+    assert (
+        await client.post("/api/payments/stars/invoice", headers=headers, json={"credits": 501})
+    ).status_code == 422
+
+    one = await client.post(
+        "/api/payments/stars/invoice", headers=headers, json={"credits": 1}
+    )
+    assert one.status_code == 200
+    assert one.json()["pack"] == {
+        "id": "custom_1",
+        "credits": 1,
+        "stars": 2,
+        "title": "1 AI-запыт",
+    }
+
+    ten = await client.post(
+        "/api/payments/stars/invoice", headers=headers, json={"credits": 10}
+    )
+    assert ten.status_code == 200
+    assert ten.json()["pack"] == {
+        "id": "custom_10",
+        "credits": 10,
+        "stars": 20,
+        "title": "10 AI-запытаў",
+    }
+    row = await db.fetchrow(
+        "SELECT pack_id, credits_amount, stars_amount FROM star_payments WHERE id = $1",
+        ten.json()["payment_id"],
+    )
+    assert row["pack_id"] == "custom_10"
+    assert row["credits_amount"] == 10 and row["stars_amount"] == 20
+
+
+async def test_text_check_credit_scaling_split_and_refund(make_client, db):
+    tg_id = 600606
+    headers = {"X-Telegram-Init-Data": sign_init_data(tg_id, username="writer")}
+    ok_reply = json.dumps({"corrected_text": "Прывітанне!", "edits": []}, ensure_ascii=False)
+    stub = StubClient(ok_reply, ok_reply, RuntimeError("boom"))
+    client = make_client(stub, ai_credits_per_week=2, telegram_bot_token=BOT_TOKEN)
+
+    await client.get("/api/ai-credits", headers=headers)
+    await db.execute("UPDATE users SET paid_credits = 2 WHERE telegram_user_id = $1", tg_id)
+
+    # 200 chars -> 1 credit (leaves 1 free + 2 paid).
+    res_200 = await client.post(
+        "/api/ai-check-text",
+        headers=headers,
+        json={"text": "а" * 200, "standard": "official"},
+    )
+    assert res_200.status_code == 200
+    assert res_200.json()["credits"]["free_remaining"] == 1
+    assert res_200.json()["credits"]["paid_remaining"] == 2
+
+    # 201 chars -> 2 credits: splits 1 free + 1 paid atomically (leaves 0 free + 1 paid).
+    res_201 = await client.post(
+        "/api/ai-check-text",
+        headers=headers,
+        json={"text": "а" * 201, "standard": "official"},
+    )
+    assert res_201.status_code == 200
+    assert res_201.json()["credits"]["free_remaining"] == 0
+    assert res_201.json()["credits"]["paid_remaining"] == 1
+
+    # 401 chars -> 3 credits, only 1 left -> 429 no_credits with remaining=1 untouched.
+    too_costly = await client.post(
+        "/api/ai-check-text",
+        headers=headers,
+        json={"text": "а" * 401, "standard": "official"},
+    )
+    assert too_costly.status_code == 429
+    assert too_costly.json()["detail"] == "no_credits"
+    assert too_costly.json()["credits"]["remaining"] == 1
+
+    # Up to 4096 chars accepted; 4097 rejected with 422.
+    assert (
+        await client.post(
+            "/api/text-scan",
+            json={"text": "а" * 4096, "standard": "official"},
+        )
+    ).status_code == 200
+    assert (
+        await client.post(
+            "/api/text-scan",
+            json={"text": "а" * 4097, "standard": "official"},
+        )
+    ).status_code == 422
+
+    # Failed 1-credit text check (stub's 3rd reply raises) refunds the paid credit.
+    failed = await client.post(
+        "/api/ai-check-text",
+        headers=headers,
+        json={"text": "а" * 10, "standard": "official"},
+    )
+    assert failed.status_code == 502
+    assert (await client.get("/api/ai-credits", headers=headers)).json()["paid_remaining"] == 1
+
+    events = await db.fetch(
+        "SELECT kind, bucket, delta, action, ref FROM credit_events "
+        "WHERE telegram_user_id = $1 ORDER BY id",
+        tg_id,
+    )
+    assert [(e["kind"], e["bucket"], e["delta"], e["action"], e["ref"]) for e in events] == [
+        ("spend", "free", -1, "text_check", ""),
+        ("spend", "free", -1, "text_check", ""),
+        ("spend", "paid", -1, "text_check", ""),
+        ("spend", "paid", -1, "text_check", ""),
+        ("refund", "paid", 1, "text_check", ""),
     ]

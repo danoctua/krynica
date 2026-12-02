@@ -112,6 +112,8 @@ export const t = {
     `Засталося ${remaining} з ${limit} на гэты тыдзень.`,
   aiCreditsPopupExhausted: (limit: number) =>
     `Ліміт на гэты тыдзень вычарпаны (0 з ${limit}).`,
+  aiCreditsNotEnough: (need: number, left: number) =>
+    `Не хапае запытаў: трэба ${need}, даступна ${left}.`,
   aiCreditsPopupExplain:
     "Кожны новы разбор слова або праверка тэксту з ШІ каштуе 1 запыт. Гатовыя разборы слоў не расходуюць ліміт.",
   aiCreditsResetLabel: "Абнаўленне",
@@ -121,14 +123,29 @@ export const t = {
   tgLoginFailed: "Не атрымалася ўвайсці праз Telegram.",
   profileLink: "Профіль і гісторыя",
   profileTitle: "Профіль і запыты",
-  profileBack: "← Назад да пошуку",
-  profileBalance: "Баланс запытаў",
+  profileBack: "← Да пошуку",
+  profileBalance: "Баланс",
   profileTotalLeft: (n: number) => `Усяго даступна: ${n}`,
   profileFreeWeekly: "Штотыднёвы ліміт",
   profilePaidBucket: "Дадатковыя запыты",
   profileNeverExpire: "не згараюць",
   profilePaidSummary: (n: number) => `Дадатковых (не згараюць): ${n}`,
   profileRefillTitle: "Папоўніць за Telegram Stars",
+  profileCreditsAmountLabel: "Колькасць запытаў",
+  profileDecrease: "Паменшыць",
+  profileIncrease: "Павялічыць",
+  profileTotalPrice: (stars: number) => `Да аплаты: ${stars} ⭐`,
+  profileRefillCta: (credits: number) => {
+    const mod100 = credits % 100;
+    const mod10 = credits % 10;
+    const noun =
+      mod10 === 1 && mod100 !== 11
+        ? "запыт"
+        : mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)
+          ? "запыты"
+          : "запытаў";
+    return `Папоўніць ${credits} ${noun}`;
+  },
   profileRefillNeedLogin: "Увайдзіце праз Telegram, каб купляць дадатковыя запыты і захоўваць баланс.",
   profileStarsUnavailable: "Папаўненне праз Telegram Stars зараз адключана.",
   profileStarsWebHint: "Акно аплаты адкрылася ў Telegram. Пасля аплаты баланс абновіцца аўтаматычна.",
@@ -172,7 +189,7 @@ export const t = {
   toSearch: "Да пошуку",
   skazyTitle: "Праверка тэксту",
   skazyLead: "Праверыць тэкст праз слоўнікі і дадаткова выправіць памылкі з ШІ.",
-  skazyPlaceholder: "Устаўце або напішыце беларускі тэкст (да 1000 знакаў)…",
+  skazyPlaceholder: "Устаўце або напішыце беларускі тэкст (да 4096 знакаў)…",
   skazyExamplePrompt: "Паспрабаваць прыклад",
   skazyExampleText:
     "Прывітаньне! Сёння вельмі прыгожы дзень, і я хачу напісаць кароткі сказ для праверкі арфаграфіі.",

@@ -51,9 +51,9 @@ async def test_text_scan_classification(client):
     assert "месца" in by_word["мейсца"]["suggestions"]
     assert body["summary"] == {"total_words": 4, "ok": 1, "flagged": 3}
 
-    # Too long (>1000 chars) rejected.
+    # Too long (>4096 chars) rejected.
     too_long = await client.post(
-        "/api/text-scan", json={"text": "а" * 1001, "standard": "official"}
+        "/api/text-scan", json={"text": "а" * 4097, "standard": "official"}
     )
     assert too_long.status_code == 422
 

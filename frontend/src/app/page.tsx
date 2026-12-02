@@ -4,7 +4,7 @@ import { HomeSections, type HomeData } from "@/components/Home";
 import { Search } from "@/components/Search";
 import { getPopular, getWordOfDay } from "@/lib/api";
 import { cacheEnabled } from "@/lib/cache";
-import { MODE_COOKIE, parseMode } from "@/lib/mode";
+import { DEFAULT_MODE, MODE_COOKIE, parseMode } from "@/lib/mode";
 
 // The word changes at midnight UTC and the list moves slowly: five minutes is fresh enough.
 function fetchOpts(): RequestInit {
@@ -26,7 +26,7 @@ export default async function Home({
   searchParams: Promise<{ mode?: string | string[] }>;
 }) {
   const urlMode = parseMode((await searchParams).mode);
-  const cookieMode = parseMode((await cookies()).get(MODE_COOKIE)?.value) ?? "all";
+  const cookieMode = parseMode((await cookies()).get(MODE_COOKIE)?.value) ?? DEFAULT_MODE;
   return (
     <Search
       initialMode={cookieMode}

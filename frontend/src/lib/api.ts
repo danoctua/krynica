@@ -110,11 +110,11 @@ export function getProfile(signal?: AbortSignal): Promise<ProfileResponse> {
   return request("/api/profile", { signal, cache: "no-store" });
 }
 
-export function createStarsInvoice(packId: string): Promise<InvoiceResponse> {
+export function createStarsInvoice(credits: number): Promise<InvoiceResponse> {
   return request("/api/payments/stars/invoice", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ pack_id: packId }),
+    body: JSON.stringify({ credits }),
   });
 }
 
