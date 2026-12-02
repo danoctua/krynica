@@ -99,3 +99,94 @@ async def test_ai_check_text_credits_verification_and_no_cache(make_client, db):
         json={"text": "Мейсца і ровар!", "standard": "official"},
     )
     assert second.status_code == 429 and second.json()["detail"] == "no_credits"
+
+
+async def test_text_scan_short_u_rules(client, db):
+    rows = [
+        ("і", "і", True, True),
+        ("яна́", "яна", True, True),
+        ("ён", "ён", True, True),
+        ("ужо́", "ужо", True, True),
+        ("у́рна", "урна", True, True),
+        ("Украі́на", "украіна", True, True),
+    ]
+    inserted_ids: list[int] = []
+    for display, norm, off, cls in rows:
+        row_id = await db.fetchval(
+            "INSERT INTO lemmas (lemma_display, lemma_normalized, lang, pos, in_official, "
+            "official_legacy, in_classical, sources_json) "
+            "VALUES ($1, $2, 'be', 'noun', $3, false, $4, '[]'::jsonb) RETURNING id",
+            display,
+            norm,
+            off,
+            cls,
+        )
+        inserted_ids.append(row_id)
+
+    try:
+        # 1. Valid ў after vowel, invalid ў after consonant/comma/start, unconverted у after vowel
+        res = await client.post(
+            "/api/text-scan",
+            json={
+                "text": "Ўжо, ўжо! Яна ўжо, ён ўжо, яна ужо, ён ужо.",
+                "standard": "official",
+            },
+        )
+        assert res.status_code == 200
+        toks = [t for t in res.json()["tokens"] if t["is_word"]]
+        assert [(t["text"], t["status"], t["suggestions"]) for t in toks] == [
+            ("Ўжо", "nonstandard", ["Ужо"]),  # sentence start -> У
+            ("ўжо", "nonstandard", ["ужо"]),  # after comma -> у
+            ("Яна", "ok", []),
+            ("ўжо", "ok", []),  # after vowel яна -> ў
+            ("ён", "ok", []),
+            ("ўжо", "nonstandard", ["ужо"]),  # after consonant ён -> у
+            ("яна", "ok", []),
+            ("ужо", "nonstandard", ["ўжо"]),  # unconverted у after vowel -> ў
+            ("ён", "ok", []),
+            ("ужо", "ok", []),  # after consonant ён -> у
+        ]
+
+        # 2. Stressed initial у́ stays у after a vowel
+        res_stress = await client.post(
+            "/api/text-scan",
+            json={"text": "Яна урна і яна ўрна.", "standard": "official"},
+        )
+        assert res_stress.status_code == 200
+        toks_stress = [t for t in res_stress.json()["tokens"] if t["is_word"]]
+        assert [(t["text"], t["status"], t["suggestions"]) for t in toks_stress] == [
+            ("Яна", "ok", []),
+            ("урна", "ok", []),
+            ("і", "ok", []),
+            ("яна", "ok", []),
+            ("ўрна", "nonstandard", ["урна"]),
+        ]
+
+        # 3. Capitalized proper noun after vowel: Official keeps У, Classical keeps Ў
+        res_off = await client.post(
+            "/api/text-scan",
+            json={"text": "Яна Украіна і яна Ўкраіна.", "standard": "official"},
+        )
+        toks_off = [t for t in res_off.json()["tokens"] if t["is_word"]]
+        assert [(t["text"], t["status"], t["suggestions"]) for t in toks_off] == [
+            ("Яна", "ok", []),
+            ("Украіна", "ok", []),
+            ("і", "ok", []),
+            ("яна", "ok", []),
+            ("Ўкраіна", "wrong_standard", ["Украіна"]),
+        ]
+
+        res_cls = await client.post(
+            "/api/text-scan",
+            json={"text": "Яна Ўкраіна і яна Украіна.", "standard": "classical"},
+        )
+        toks_cls = [t for t in res_cls.json()["tokens"] if t["is_word"]]
+        assert [(t["text"], t["status"], t["suggestions"]) for t in toks_cls] == [
+            ("Яна", "ok", []),
+            ("Ўкраіна", "ok", []),
+            ("і", "ok", []),
+            ("яна", "ok", []),
+            ("Украіна", "nonstandard", ["Ўкраіна"]),
+        ]
+    finally:
+        await db.execute("DELETE FROM lemmas WHERE id = ANY($1::int[])", inserted_ids)

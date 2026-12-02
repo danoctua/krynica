@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
+import { useState } from "react";
 
 import { t } from "@/lib/strings";
 import type { BeResult, Mode, Standard } from "@/lib/types";
@@ -11,6 +12,7 @@ import { SourceList } from "./SourceList";
 import { StatusRow } from "./StatusRow";
 
 const MAX_FORMS = 14;
+const MOBILE_PREVIEW_FORMS = 5;
 
 function subline(result: BeResult): string {
   const parts: string[] = [];
@@ -21,7 +23,6 @@ function subline(result: BeResult): string {
     const nonstandard = result.official.status === "nonstandard";
     parts.push(nonstandard ? t.searchedNonstandard(form) : t.searchedForm(form));
   }
-  if (result.gloss) parts.push(t.inRussian(result.gloss.ru));
   return parts.join(" ");
 }
 
@@ -47,9 +48,11 @@ export function WordCard({
   actions?: React.ReactNode;
   onSwitchMode?: (mode: Mode) => void;
 }) {
+  const [formsExpanded, setFormsExpanded] = useState(false);
   const Title = primary ? "h1" : "h2";
   const line = subline(result);
   const forms = shownForms(result, mode);
+  const hasMoreMobile = forms.length > MOBILE_PREVIEW_FORMS;
   const standards: Standard[] = mode === "all" ? ["official", "classical"] : [mode];
   const missing = standards.filter(
     (standard) => result[standard].status === "yes" && !result[standard].form_found,
@@ -127,10 +130,27 @@ export function WordCard({
           <SourceList result={result} mode={mode} />
         </div>
         {forms.length > 0 && (
-          <motion.section variants={item} className="order-6 hidden flex-col gap-2 md:flex">
-            <h2 className="text-sm font-medium text-muted">{t.forms}</h2>
-            <p data-testid="forms" className="font-serif text-lg leading-normal">
-              {forms.join(", ")}
+          <motion.section variants={item} className="order-6 flex flex-col gap-1.5 border-t border-line pt-4 md:border-t-0 md:pt-0">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-medium text-muted">
+                {t.forms} ({forms.length})
+              </h2>
+              {hasMoreMobile && (
+                <button
+                  type="button"
+                  onClick={() => setFormsExpanded((prev) => !prev)}
+                  className="inline-flex min-h-11 items-center text-xs font-medium text-rust hover:text-rust-hover md:hidden"
+                >
+                  {formsExpanded ? "Згарнуць" : `+ яшчэ (${forms.length - MOBILE_PREVIEW_FORMS})`}
+                </button>
+              )}
+            </div>
+            <p data-testid="forms" className="font-serif text-base leading-normal md:text-lg">
+              <span className="md:hidden">
+                {(formsExpanded ? forms : forms.slice(0, MOBILE_PREVIEW_FORMS)).join(", ")}
+                {!formsExpanded && hasMoreMobile ? "…" : ""}
+              </span>
+              <span className="hidden md:inline">{forms.join(", ")}</span>
             </p>
           </motion.section>
         )}

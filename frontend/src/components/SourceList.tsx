@@ -7,6 +7,10 @@ import type { BeResult, Mode, Standard } from "@/lib/types";
 
 import { item } from "./motion";
 
+function isBelRusSource(id: string, short: string): boolean {
+  return id === "krapivabr2012" || id === "brs" || short.startsWith("БРС");
+}
+
 export function SourceList({ result, mode }: { result: BeResult; mode: Mode }) {
   const standards: Standard[] = mode === "all" ? ["official", "classical"] : [mode];
   // Dictionaries that share a short label (the grammatical ones) are one row.
@@ -22,37 +26,47 @@ export function SourceList({ result, mode }: { result: BeResult; mode: Mode }) {
         <p className="border-t border-line py-3 text-sm text-muted">{t.noSources}</p>
       )}
       <ul>
-        {rows.map((row) => (
-          <li key={row.id} className="border-t border-line">
-            {row.url ? (
-              <a
-                href={row.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex flex-col gap-0.5 py-3 md:py-3.5"
-              >
-                <div className="flex justify-between gap-3">
-                  <span className="text-base font-medium group-hover:text-rust">
-                    {row.short}{" "}
-                    <span className="text-xs text-muted group-hover:text-rust" aria-hidden="true">
-                      ↗
+        {rows.map((row) => {
+          const translation =
+            result.gloss && isBelRusSource(row.id, row.short) ? result.gloss.ru : null;
+          return (
+            <li key={row.id} className="border-t border-line">
+              {row.url ? (
+                <a
+                  href={row.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="group flex flex-col gap-0.5 py-3 md:py-3.5"
+                >
+                  <div className="flex justify-between gap-3">
+                    <span className="text-base font-medium group-hover:text-rust">
+                      {row.short}{" "}
+                      <span className="text-xs text-muted group-hover:text-rust" aria-hidden="true">
+                        ↗
+                      </span>
                     </span>
-                  </span>
-                  <span className="text-sm text-muted">{t.tag[row.standard]}</span>
+                    <span className="text-sm text-muted">{t.tag[row.standard]}</span>
+                  </div>
+                  <span className="text-sm leading-[1.45] text-muted">{row.title}</span>
+                  {translation && (
+                    <span className="mt-0.5 text-sm text-ink/90">Пераклад: {translation}</span>
+                  )}
+                </a>
+              ) : (
+                <div className="flex flex-col gap-0.5 py-3 md:py-3.5">
+                  <div className="flex justify-between gap-3">
+                    <span className="text-base font-medium">{row.short}</span>
+                    <span className="text-sm text-muted">{t.tag[row.standard]}</span>
+                  </div>
+                  <span className="text-sm leading-[1.45] text-muted">{row.title}</span>
+                  {translation && (
+                    <span className="mt-0.5 text-sm text-ink/90">Пераклад: {translation}</span>
+                  )}
                 </div>
-                <span className="text-sm leading-[1.45] text-muted">{row.title}</span>
-              </a>
-            ) : (
-              <div className="flex flex-col gap-0.5 py-3 md:py-3.5">
-                <div className="flex justify-between gap-3">
-                  <span className="text-base font-medium">{row.short}</span>
-                  <span className="text-sm text-muted">{t.tag[row.standard]}</span>
-                </div>
-                <span className="text-sm leading-[1.45] text-muted">{row.title}</span>
-              </div>
-            )}
-          </li>
-        ))}
+              )}
+            </li>
+          );
+        })}
       </ul>
     </motion.section>
   );

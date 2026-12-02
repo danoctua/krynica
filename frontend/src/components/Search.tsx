@@ -169,7 +169,16 @@ export function Search({
   return (
     <OpenWord.Provider value={openWord}>
       <div className="flex flex-col gap-5 md:gap-6 md:pt-4">
-        {/* Always pinned at the top; settings icon sits right of the search bar. */}
+        {home && (
+          <div className="flex max-w-[640px] flex-col gap-3 pt-2 md:pt-4">
+            <h1 className="font-display text-[38px] leading-[1.05] font-medium tracking-[-0.03em] md:text-[52px]">
+              {t.heroTitle}
+            </h1>
+            <p className="text-base leading-[1.55] text-muted">{t.heroText}</p>
+          </div>
+        )}
+
+        {/* Search bar + orthography settings toggle. */}
         <div className="flex flex-col gap-2.5">
           <div className="flex items-center gap-2">
             <div className="min-w-0 flex-1">
@@ -240,17 +249,7 @@ export function Search({
           </p>
         )}
 
-        {home && (
-          <div className="flex flex-col gap-8 pt-4 md:pt-6">
-            <div className="flex max-w-[640px] flex-col gap-3">
-              <h1 className="font-display text-[40px] leading-[1.05] font-medium tracking-[-0.03em] md:text-[56px]">
-                {t.heroTitle}
-              </h1>
-              <p className="text-base leading-[1.55] text-muted">{t.heroText}</p>
-            </div>
-            {homeSections ?? <HomeSections />}
-          </div>
-        )}
+        {home && <div className="pt-2 md:pt-4">{homeSections ?? <HomeSections />}</div>}
 
         {failed && !loading && (
           <div role="alert" className="flex flex-col items-start gap-1">

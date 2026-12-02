@@ -38,6 +38,11 @@ _DISTINCT = f"""
   AND NOT (l.pos = 'adjective' AND l.lemma_normalized ~ '(овы|авы|евы|ёвы|скі|цкі|ачы|ячы|чны)$')
 """
 
+_WITH_DEFINITION = (
+    _DISTINCT
+    + "\n  AND EXISTS (SELECT 1 FROM jsonb_array_elements(l.sources_json) d WHERE d ? 'definition')"
+)
+
 _PICK = """
 SELECT l.lemma_normalized FROM lemmas l
 CROSS JOIN LATERAL (
@@ -55,8 +60,8 @@ ORDER BY random() LIMIT 1
 
 async def _pick(session: AsyncSession, day: date) -> str | None:
     since = day - timedelta(days=REPEAT_AFTER)
-    # Any official word with a translation, when the strict pool is used up (or the sample data).
-    for condition in (_DISTINCT, "true"):
+    # Prefer official words with a Belarusian definition, falling back when needed (e.g. sample DB).
+    for condition in (_WITH_DEFINITION, _DISTINCT, "true"):
         key = await session.scalar(text(_PICK.format(condition=condition)), {"since": since})
         if key:
             return key

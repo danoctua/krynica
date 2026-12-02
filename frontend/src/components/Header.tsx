@@ -63,7 +63,7 @@ export function Header() {
     <header className="flex h-[76px] items-center justify-between gap-4">
       <Link href="/" className="flex min-h-11 items-center gap-2.5 md:gap-3">
         <Mark />
-        <span className="font-display text-xl font-medium tracking-[-0.01em] md:text-2xl">
+        <span className="translate-y-[3px] font-display text-xl leading-none font-medium tracking-[-0.01em] md:text-2xl">
           {t.brand}
         </span>
       </Link>

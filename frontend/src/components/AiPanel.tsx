@@ -60,7 +60,7 @@ export function AiTrigger({
         aria-expanded={spent ? limitOpen : undefined}
         title={spent ? t.aiNoCredits : undefined}
         data-testid="ai-trigger"
-        className={`inline-flex h-11 items-center justify-center gap-2 rounded-control border px-4 text-sm font-medium ${
+        className={`inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control border px-3.5 text-sm font-medium sm:px-4 ${
           spent
             ? "cursor-not-allowed border-line bg-paper text-muted"
             : "border-ai-border bg-ai-bg text-ai-fg hover:brightness-110"

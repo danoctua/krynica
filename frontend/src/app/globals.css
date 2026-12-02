@@ -11,8 +11,9 @@
   --rust: #e08a5c;
   --rust-hover: #f0a57d;
   --on-rust: #1a1714;
-  --yes-bg: #7ee0a6;
-  --yes-fg: #072414;
+  --yes-bg: #1c2c22;
+  --yes-border: #365c44;
+  --yes-fg: #96d9ae;
   --no-bg: #3a1c19;
   --no-border: #6e2f28;
   --no-fg: #ff9d8f;
@@ -26,8 +27,9 @@
   --muted: #52565c;
   --line: #d4d6dc;
   --line-strong: #aeb3be;
-  --yes-bg: #17773f;
-  --yes-fg: #ffffff;
+  --yes-bg: #e8f4ec;
+  --yes-border: #9bd1b0;
+  --yes-fg: #145a32;
   --no-bg: #fcebe9;
   --no-border: #e8aaa2;
   --no-fg: #9f2318;
@@ -45,6 +47,7 @@
   --color-rust-hover: var(--rust-hover);
   --color-on-rust: var(--on-rust);
   --color-yes-bg: var(--yes-bg);
+  --color-yes-border: var(--yes-border);
   --color-yes-fg: var(--yes-fg);
   --color-no-bg: var(--no-bg);
   --color-no-border: var(--no-border);

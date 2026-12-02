@@ -35,6 +35,33 @@ _DIFF_RE = re.compile(
     r"[А-Яа-яЁёІіЎўҐґA-Za-z0-9]+(?:['ʼ’\-][А-Яа-яЁёІіЎўҐґA-Za-z0-9]+)*"
     r"|\s+|[^\sА-Яа-яЁёІіЎўҐґA-Za-z0-9]+"
 )
+_BE_VOWELS = frozenset("аеёіоуыэюя")
+_SPACE_ONLY_RE = re.compile(r"^[ \t]+$")
+
+
+def _ends_with_vowel(word: str) -> bool:
+    cleaned = word.replace("\u0301", "").lower()
+    return bool(cleaned) and cleaned[-1] in _BE_VOWELS
+
+
+def _has_stressed_initial_u(lemmas: list[Lemma], standard: Standard) -> bool:
+    matching = [
+        r
+        for r in lemmas
+        if (r.in_official if standard == "official" else r.in_classical)
+        and len(r.lemma_normalized) > 1
+    ]
+    return bool(matching) and all(
+        r.lemma_display.lower().startswith("у\u0301") for r in matching
+    )
+
+
+def _swap_initial_u(piece: str, *, to_short: bool) -> str:
+    if not piece:
+        return piece
+    upper = piece[0].isupper()
+    head = ("Ў" if upper else "ў") if to_short else ("У" if upper else "у")
+    return head + piece[1:]
 
 TEXT_SYSTEM_INSTRUCTION = """\
 Minimal-edit Belarusian proofreader.
@@ -101,7 +128,11 @@ async def scan_text(
     form_lemmas: dict[str, list[Lemma]] = {}
 
     if unique_keys:
-        loose_values = list(dict.fromkeys(loose(k) for k in unique_keys))
+        lookup_keys = list(unique_keys)
+        for k in unique_keys:
+            if k.startswith("ў"):
+                lookup_keys.append("у" + k[1:])
+        loose_values = list(dict.fromkeys(loose(k) for k in lookup_keys))
         lemma_rows = (
             await session.scalars(
                 select(Lemma).where(
@@ -128,23 +159,30 @@ async def scan_text(
             form_map.setdefault(lk, set()).add(wf_std)
             form_lemmas.setdefault(lk, []).append(lemma)
 
-    other_standard: Standard = "classical" if standard == "official" else "official"
-    verdicts: dict[str, tuple[TextStatus, str | None, list[str]]] = {}
-    unknown_budget = MAX_SUGGEST_WORDS
-
-    for key in unique_keys:
-        lk = loose(key)
+    def _key_info(k: str) -> tuple[bool, bool, bool, bool, list[Lemma]]:
+        lk = loose(k)
         all_lemmas = loose_map.get(lk, []) + form_lemmas.get(lk, [])
         be_lemmas = [r for r in all_lemmas if r.lang == "be"]
         stds = form_map.get(lk, set())
-
         has_official = any(r.in_official for r in be_lemmas) or "official" in stds
         has_classical = any(r.in_classical for r in be_lemmas) or "classical" in stds
         has_legacy = any(r.official_legacy for r in be_lemmas)
         has_nonstandard = "nonstandard" in stds
-
         in_chosen = has_official if standard == "official" else has_classical
         in_other = has_classical if standard == "official" else has_official
+        return in_chosen, in_other, has_legacy, has_nonstandard, be_lemmas
+
+    other_standard: Standard = "classical" if standard == "official" else "official"
+    verdicts: dict[str, tuple[TextStatus, str | None, list[str]]] = {}
+    key_info: dict[str, tuple[bool, list[Lemma]]] = {}
+    unknown_budget = MAX_SUGGEST_WORDS
+
+    for key in unique_keys:
+        in_chosen, in_other, has_legacy, has_nonstandard, be_lemmas = _key_info(key)
+        key_info[key] = (in_chosen, be_lemmas)
+        if key.startswith("ў"):
+            u_in_chosen, _, _, _, u_be_lemmas = _key_info("у" + key[1:])
+            key_info["у" + key[1:]] = (u_in_chosen, u_be_lemmas)
 
         if in_chosen:
             verdicts[key] = ("ok", None, [])
@@ -189,11 +227,21 @@ async def scan_text(
     total_words = 0
     ok_count = 0
     flagged_count = 0
+    prev_word: str | None = None
+    sep_between = ""
 
     for piece, is_word in pieces:
         if not is_word:
+            sep_between += piece
             tokens.append(TextToken(text=piece, is_word=False))
             continue
+        after_vowel = (
+            prev_word is not None
+            and _ends_with_vowel(prev_word)
+            and bool(_SPACE_ONLY_RE.match(sep_between))
+        )
+        prev_word = piece
+        sep_between = ""
         total_words += 1
         key = word_keys.get(piece)
         if key is None:
@@ -202,13 +250,49 @@ async def scan_text(
                 TextToken(text=piece, is_word=True, status="unknown", note="няправільны запіс")
             )
             continue
+
         status, note, sug = verdicts[key]
+        out_key = key
+
+        if key.startswith("ў"):
+            u_key = "у" + key[1:]
+            u_in_chosen, u_be_lemmas = key_info.get(u_key, (False, []))
+            if u_in_chosen:
+                out_key = u_key
+                if after_vowel:
+                    if _has_stressed_initial_u(u_be_lemmas, standard):
+                        status = "nonstandard"
+                        note = "пад націскам пішацца «у», а не «ў»"
+                        sug = [_swap_initial_u(piece, to_short=False)]
+                    elif standard == "official" and piece[0] == "Ў":
+                        status = "wrong_standard"
+                        note = "у афіцыйным правапісе ўласныя імёны пішуцца з «У»"
+                        sug = [_swap_initial_u(piece, to_short=False)]
+                    else:
+                        status, note, sug = "ok", None, []
+                else:
+                    status = "nonstandard"
+                    note = "у пачатку сказа, пасля зычнага ці знака прыпынку пішацца «у»"
+                    sug = [_swap_initial_u(piece, to_short=False)]
+        elif key.startswith("у") and after_vowel:
+            u_in_chosen, u_be_lemmas = key_info.get(key, (False, []))
+            if (
+                u_in_chosen
+                and not _has_stressed_initial_u(u_be_lemmas, standard)
+                and not (standard == "official" and piece[0] == "У")
+            ):
+                status = "nonstandard"
+                note = "пасля галоснага пішацца «ў»"
+                sug = [_swap_initial_u(piece, to_short=True)]
+
         if status == "ok":
             ok_count += 1
         else:
             flagged_count += 1
         tokens.append(
-            TextToken(text=piece, is_word=True, key=key, status=status, note=note, suggestions=sug)
+            TextToken(
+                text=piece, is_word=True, key=out_key, status=status, note=note, suggestions=sug
+            )
         )
 
     return TextScanResponse(

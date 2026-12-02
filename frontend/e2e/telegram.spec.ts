@@ -70,7 +70,7 @@ test("theme, chrome, MainButton sharing and the start word", async ({ page }) =>
   await expect(page.locator("html")).toHaveAttribute("data-scheme", "light");
   await expect(page.getByTestId("status-official")).toHaveCSS(
     "background-color",
-    "rgb(23, 119, 63)",
+    "rgb(232, 244, 236)",
   );
   await expect
     .poll(async () => (await posted(page, "web_app_setup_main_button")).at(-1))

@@ -10,7 +10,7 @@ test("home page offers examples and asks nothing of the API", async ({ page }) =
     "Напрыклад, ровар",
   );
   await expect(page.getByRole("radio")).toHaveText(["Усе", "Афіцыйны", "Клясычны"]);
-  for (const word of ["роварамі", "сьнег", "велосипед", "мейсца"]) {
+  for (const word of ["роварамі", "сьнег", "калі ласка", "мейсца"]) {
     await expect(page.getByRole("link", { name: new RegExp(`^${word}`) })).toBeVisible();
   }
   await shoot(page, "01-home");
@@ -23,20 +23,18 @@ test("typing a word form shows its lemma with both ticks", async ({ page }) => {
   const card = page.getByTestId("word-card");
   await expect(card.getByRole("heading", { level: 1 })).toHaveText("ро́вар");
   await expect(card).toContainText("Вы шукалі форму «роварамі».");
-  await expect(card).toContainText("Па-руску: велосипед.");
   await expect(status(page, "official")).toHaveAttribute("data-status", "yes");
   await expect(status(page, "official")).toContainText("ёсць");
   await expect(status(page, "classical")).toHaveAttribute("data-status", "yes");
   await expect(page.getByTestId("sources")).toContainText("СБМ-2012");
   await expect(page.getByTestId("sources")).toContainText("Клясычны (2005)");
   await expect(page).toHaveURL(`/w/${encodeURIComponent("роварамі")}`);
+  await expect(page.getByTestId("forms")).toContainText("ровару");
   if (!isMobile(page)) {
-    await expect(page.getByTestId("forms")).toContainText("ровару");
     // Sources come above the forms.
     const sources = (await page.getByTestId("sources").boundingBox())!;
     expect((await page.getByTestId("forms").boundingBox())!.y).toBeGreaterThan(sources.y);
   }
-  else await expect(page.getByTestId("forms")).toBeHidden();
   await shoot(page, "02-rovarami");
 });
 

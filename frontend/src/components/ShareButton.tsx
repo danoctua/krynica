@@ -42,7 +42,7 @@ export function ShareButton({ word, mode = "all" }: { word: string; mode?: Mode 
     <button
       type="button"
       onClick={share}
-      className="inline-flex h-11 items-center justify-center gap-2 rounded-control border border-line-strong bg-paper/40 px-4 text-sm font-medium text-ink hover:bg-line"
+      className="inline-flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-control border border-line-strong bg-transparent px-3 text-sm font-medium text-muted hover:text-ink sm:px-4"
     >
       <ShareIcon size={16} />
       <span aria-live="polite">{copied ? t.shared : t.share}</span>

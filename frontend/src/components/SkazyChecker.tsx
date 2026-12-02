@@ -1,9 +1,8 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { aiCheckText, ApiError, scanText } from "@/lib/api";
 import { writeModeCookieClient } from "@/lib/mode";
@@ -22,9 +21,10 @@ import type {
 
 import { OutOfCreditsPopover } from "./AiCreditsBadge";
 import { useCredits } from "./AiPanel";
-import { SlidersIcon, SparkleIcon } from "./icons";
+import { CloseIcon, SparkleIcon } from "./icons";
 
 const MAX_CHARS = 1000;
+const POPUP_WIDTH = 340;
 
 const STATUS_LABEL: Record<Exclude<TextStatus, "ok">, string> = {
   russian: "Рускае слова",
@@ -44,12 +44,12 @@ const CATEGORY_LABEL: Record<EditCategory, string> = {
   other: "праўка",
 };
 
-function tokenClasses(status: TextStatus, selected: boolean): string {
+function scanTokenClasses(status: TextStatus, selected: boolean): string {
   const ring = selected ? "ring-2 ring-rust" : "";
   if (status === "russian" || status === "unknown") {
-    return `rounded-[3px] bg-no-bg px-1 text-no-fg underline decoration-no-border decoration-2 underline-offset-2 ${ring}`;
+    return `rounded-[3px] bg-no-bg px-1 text-no-fg underline decoration-no-border decoration-2 underline-offset-4 hover:brightness-110 ${ring}`;
   }
-  return `rounded-[3px] bg-ai-bg px-1 text-ai-fg underline decoration-ai-border decoration-2 underline-offset-2 ${ring}`;
+  return `rounded-[3px] bg-ai-bg px-1 text-ai-fg underline decoration-ai-border decoration-2 underline-offset-4 hover:brightness-110 ${ring}`;
 }
 
 function errorText(err: Error): string {
@@ -62,26 +62,109 @@ function errorText(err: Error): string {
   return t.loadFailed;
 }
 
+function assembleAiText(segments: DiffSegment[], rolledBack: Record<number, boolean>): string {
+  return segments
+    .map((seg, idx) => (seg.kind === "equal" ? seg.replacement : rolledBack[idx] ? seg.original : seg.replacement))
+    .join("");
+}
+
+function assembleScanText(tokens: TextToken[], appliedFixes: Record<number, string>): string {
+  return tokens.map((tok, idx) => appliedFixes[idx] ?? tok.text).join("");
+}
+
+type AnchorPos = { left: number; top: number; placement: "below" | "above" };
+
 export function SkazyChecker({ initialStandard = "official" }: { initialStandard?: Standard }) {
   const queryClient = useQueryClient();
   const credits = useCredits();
+
   const [text, setText] = useState("");
   const [standard, setStandard] = useState<Standard>(initialStandard);
   const [scanResult, setScanResult] = useState<TextScanResponse | null>(null);
   const [selectedTokenIndex, setSelectedTokenIndex] = useState<number | null>(null);
+  const [appliedScanFixes, setAppliedScanFixes] = useState<Record<number, string>>({});
+
   const [aiResult, setAiResult] = useState<TextAiResponse | null>(null);
   const [selectedSegIndex, setSelectedSegIndex] = useState<number | null>(null);
-  const [diffView, setDiffView] = useState<"highlights" | "inline">("highlights");
-  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [rolledBack, setRolledBack] = useState<Record<number, boolean>>({});
+
+  const [anchorPos, setAnchorPos] = useState<AnchorPos | null>(null);
   const [limitOpen, setLimitOpen] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  const surfaceRef = useRef<HTMLDivElement>(null);
+  const desktopPopupRef = useRef<HTMLDivElement>(null);
+  const mobilePopupRef = useRef<HTMLDivElement>(null);
+
+  const inReview = scanResult !== null || aiResult !== null;
+  const popupOpen = selectedTokenIndex !== null || selectedSegIndex !== null;
+
+  const closePopup = useCallback(() => {
+    setSelectedTokenIndex(null);
+    setSelectedSegIndex(null);
+    setAnchorPos(null);
+  }, []);
+
+  const positionPopoverFor = useCallback((el: HTMLElement) => {
+    const container = surfaceRef.current;
+    if (!container) return;
+    const cRect = container.getBoundingClientRect();
+    const tRect = el.getBoundingClientRect();
+    const rawLeft = tRect.left - cRect.left;
+    const clampedLeft = Math.max(12, Math.min(rawLeft, cRect.width - POPUP_WIDTH - 12));
+    const spaceBelow = window.innerHeight - tRect.bottom;
+    const placement: "below" | "above" = spaceBelow >= 220 ? "below" : "above";
+    const top = placement === "below" ? tRect.bottom - cRect.top + 8 : tRect.top - cRect.top - 8;
+    setAnchorPos({ left: clampedLeft, top, placement });
+  }, []);
+
+  useEffect(() => {
+    if (!popupOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") closePopup();
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (desktopPopupRef.current?.contains(target) || mobilePopupRef.current?.contains(target)) {
+        return;
+      }
+      if ((e.target as HTMLElement | null)?.closest?.("[data-skazy-token='true']")) {
+        return;
+      }
+      closePopup();
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [popupOpen, closePopup]);
+
+  const currentText = useMemo(() => {
+    if (aiResult) return assembleAiText(aiResult.segments, rolledBack);
+    if (scanResult) return assembleScanText(scanResult.tokens, appliedScanFixes);
+    return text;
+  }, [aiResult, rolledBack, scanResult, appliedScanFixes, text]);
+
+  const activeAiEditsCount = useMemo(() => {
+    if (!aiResult) return 0;
+    return aiResult.segments.reduce(
+      (acc, seg, idx) => acc + (seg.kind === "change" && !rolledBack[idx] ? 1 : 0),
+      0,
+    );
+  }, [aiResult, rolledBack]);
 
   const scanMut = useMutation({
     mutationFn: ({ input, std }: { input: string; std: Standard }) => scanText(input, std),
     onSuccess: (res) => {
+      setAiResult(null);
+      setRolledBack({});
+      setSelectedSegIndex(null);
       setScanResult(res);
-      const firstFlagged = res.tokens.findIndex((tok) => tok.is_word && tok.status !== "ok");
-      setSelectedTokenIndex(firstFlagged >= 0 ? firstFlagged : null);
+      setAppliedScanFixes({});
+      setSelectedTokenIndex(null);
+      setAnchorPos(null);
     },
   });
 
@@ -89,9 +172,13 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
     mutationFn: ({ input, std }: { input: string; std: Standard }) => aiCheckText(input, std),
     onSuccess: (res) => {
       if (res.credits) queryClient.setQueryData(["ai-credits"], res.credits);
+      setScanResult(null);
+      setAppliedScanFixes({});
+      setSelectedTokenIndex(null);
       setAiResult(res);
-      const firstChange = res.segments.findIndex((seg) => seg.kind === "change");
-      setSelectedSegIndex(firstChange >= 0 ? firstChange : null);
+      setRolledBack({});
+      setSelectedSegIndex(null);
+      setAnchorPos(null);
     },
     onError: (err) => {
       if (err instanceof ApiError && err.body?.credits) {
@@ -100,33 +187,33 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
     },
   });
 
-  const trimmed = text.trim();
+  const trimmed = currentText.trim();
   const aiCounted = credits?.enabled === true;
   const noCredits = aiCounted && credits.remaining === 0;
   const busy = scanMut.isPending || aiMut.isPending;
 
-  function handleTextChange(next: string) {
-    setText(next);
+  function returnToEdit() {
+    setText(currentText);
     setScanResult(null);
     setAiResult(null);
-    setSelectedTokenIndex(null);
-    setSelectedSegIndex(null);
+    setRolledBack({});
+    setAppliedScanFixes({});
+    closePopup();
   }
 
   function runScan() {
-    if (!trimmed) return;
-    setAiResult(null);
-    scanMut.mutate({ input: text, std: standard });
+    if (!trimmed || busy) return;
+    scanMut.mutate({ input: currentText, std: standard });
   }
 
   function runAi() {
-    if (!trimmed || noCredits) return;
-    aiMut.mutate({ input: text, std: standard });
+    if (!trimmed || noCredits || busy) return;
+    aiMut.mutate({ input: currentText, std: standard });
   }
 
-  function copyCorrected() {
-    if (!aiResult || typeof navigator === "undefined" || !navigator.clipboard) return;
-    navigator.clipboard.writeText(aiResult.corrected).then(() => {
+  function copyCurrent() {
+    if (!currentText || typeof navigator === "undefined" || !navigator.clipboard) return;
+    navigator.clipboard.writeText(currentText).then(() => {
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     });
@@ -137,139 +224,389 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
   const selectedSeg: DiffSegment | null =
     aiResult && selectedSegIndex !== null ? (aiResult.segments[selectedSegIndex] ?? null) : null;
 
-  return (
-    <div className="flex flex-col gap-6 pt-4 md:pt-6">
-      <div className="flex max-w-[68ch] flex-col gap-2">
-        <h1 className="font-display text-[36px] leading-[1.08] font-medium tracking-[-0.02em] md:text-[46px]">
-          {t.skazyTitle}
-        </h1>
-        <p className="text-sm leading-[1.55] text-muted md:text-base">{t.skazyLead}</p>
-      </div>
-
-      <section className="flex flex-col gap-3 rounded-card border border-line bg-raised p-4 md:p-5">
-        <div className="flex items-center justify-between gap-3">
-          <button
-            type="button"
-            aria-expanded={settingsOpen}
-            onClick={() => setSettingsOpen((prev) => !prev)}
-            className="inline-flex items-center gap-2 rounded-control border border-line bg-paper px-3 py-1.5 text-xs font-medium text-ink hover:border-line-strong"
-          >
-            <SlidersIcon size={14} />
-            <span>{t.settings}</span>
-            <span className="text-muted">· {t.modes[standard]}</span>
-            <span className="text-muted" aria-hidden="true">
-              {settingsOpen ? "▴" : "▾"}
-            </span>
-          </button>
-          <span className="text-xs text-muted">
-            {text.length} / {MAX_CHARS}
+  const popupBody = selectedSeg && selectedSegIndex !== null ? (
+    <div className="flex flex-col gap-3 text-sm">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {selectedSeg.original && (
+            <span className="font-medium text-no-fg line-through">{selectedSeg.original}</span>
+          )}
+          <span className="text-muted">→</span>
+          <span className="font-semibold text-ink">
+            {selectedSeg.replacement || "(выдалена)"}
           </span>
         </div>
+        <button
+          type="button"
+          onClick={closePopup}
+          aria-label="Закрыць"
+          className="-mt-1 -mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded-control text-muted hover:text-ink"
+        >
+          <CloseIcon size={15} />
+        </button>
+      </div>
 
-        <AnimatePresence initial={false}>
-          {settingsOpen && (
-            <motion.div
-              key="skazy-settings"
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: "auto" }}
-              exit={{ opacity: 0, height: 0 }}
-              transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-              className="overflow-hidden"
+      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+        {selectedSeg.category && (
+          <span className="rounded bg-raised px-2 py-0.5 text-muted">
+            {CATEGORY_LABEL[selectedSeg.category]}
+          </span>
+        )}
+        {selectedSeg.verified !== null && (
+          <span
+            className={`rounded px-2 py-0.5 ${
+              selectedSeg.verified
+                ? "border border-yes-border bg-yes-bg text-yes-fg"
+                : "bg-raised text-muted"
+            }`}
+          >
+            {selectedSeg.verified ? "ёсць у слоўніках" : t.aiUnverified}
+          </span>
+        )}
+        {rolledBack[selectedSegIndex] && (
+          <span className="rounded bg-line/60 px-2 py-0.5 text-muted">адменена</span>
+        )}
+      </div>
+
+      {selectedSeg.reason && <p className="leading-relaxed text-ink/90">{selectedSeg.reason}</p>}
+
+      <div className="flex items-center justify-end border-t border-line pt-2.5">
+        {rolledBack[selectedSegIndex] ? (
+          <button
+            type="button"
+            onClick={() => {
+              setRolledBack((prev) => ({ ...prev, [selectedSegIndex]: false }));
+              closePopup();
+            }}
+            className="inline-flex min-h-9 items-center rounded-control border border-ai-border bg-ai-bg px-3.5 text-xs font-medium text-ai-fg hover:brightness-110"
+          >
+            {t.skazyReapply}
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setRolledBack((prev) => ({ ...prev, [selectedSegIndex]: true }));
+              closePopup();
+            }}
+            className="inline-flex min-h-9 items-center rounded-control border border-line-strong bg-raised px-3.5 text-xs font-medium text-ink hover:bg-line"
+          >
+            {t.skazyRollback}
+          </button>
+        )}
+      </div>
+    </div>
+  ) : selectedToken && selectedTokenIndex !== null && selectedToken.status !== "ok" ? (
+    <div className="flex flex-col gap-3 text-sm">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <strong className="font-serif text-lg text-ink">{selectedToken.text}</strong>
+          <span className="rounded bg-raised px-2 py-0.5 text-xs text-muted">
+            {STATUS_LABEL[selectedToken.status]}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={closePopup}
+          aria-label="Закрыць"
+          className="-mt-1 -mr-1 inline-flex size-8 shrink-0 items-center justify-center rounded-control text-muted hover:text-ink"
+        >
+          <CloseIcon size={15} />
+        </button>
+      </div>
+
+      {selectedToken.note && <p className="leading-relaxed text-muted">{selectedToken.note}</p>}
+
+      {appliedScanFixes[selectedTokenIndex] ? (
+        <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
+          <span className="text-xs text-yes-fg">
+            Заменена на «{appliedScanFixes[selectedTokenIndex]}»
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setAppliedScanFixes((prev) => {
+                const next = { ...prev };
+                delete next[selectedTokenIndex];
+                return next;
+              });
+              closePopup();
+            }}
+            className="inline-flex min-h-9 items-center rounded-control border border-line-strong bg-raised px-3 text-xs font-medium text-ink hover:bg-line"
+          >
+            {t.skazyRevertFix}
+          </button>
+        </div>
+      ) : (
+        selectedToken.suggestions.length > 0 && (
+          <div className="flex flex-col gap-1.5 border-t border-line pt-2.5">
+            <span className="text-xs text-muted">Варыянты са слоўнікаў:</span>
+            <div className="flex flex-wrap gap-1.5">
+              {selectedToken.suggestions.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  onClick={() => {
+                    setAppliedScanFixes((prev) => ({ ...prev, [selectedTokenIndex]: suggestion }));
+                    closePopup();
+                  }}
+                  className="inline-flex min-h-9 items-center rounded-control border border-rust/40 bg-ai-bg/60 px-2.5 text-xs font-medium text-rust hover:border-rust"
+                >
+                  → {suggestion}
+                </button>
+              ))}
+            </div>
+          </div>
+        )
+      )}
+
+      {selectedToken.key && (
+        <div className="border-t border-line pt-2">
+          <Link
+            href={wordPath(selectedToken.key)}
+            className="text-xs font-medium text-rust hover:text-rust-hover"
+          >
+            Адкрыць у слоўніку →
+          </Link>
+        </div>
+      )}
+    </div>
+  ) : null;
+
+  return (
+    <div className="flex flex-col gap-5 pt-2 md:gap-6 md:pt-8">
+      <div className="flex max-w-[640px] flex-col gap-3">
+        <h1 className="font-display text-[38px] leading-[1.05] font-medium tracking-[-0.03em] md:text-[52px]">
+          {t.skazyTitle}
+        </h1>
+        <p className="text-base leading-[1.55] text-muted">{t.skazyLead}</p>
+      </div>
+
+      {/* Single unified writing & interactive pop-up review surface */}
+      <section
+        ref={surfaceRef}
+        className="relative flex flex-col rounded-card border border-line bg-raised"
+      >
+        {/* Top bar */}
+        <div
+          className={`flex items-center justify-between gap-2 border-b border-line px-4 py-3 md:px-6 ${
+            inReview ? "flex-nowrap" : "flex-wrap"
+          }`}
+        >
+          {!inReview ? (
+            <div
+              role="radiogroup"
+              aria-label={t.orthography}
+              className="inline-flex rounded-control border border-line bg-paper p-0.5 text-xs"
             >
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-control border border-line bg-paper p-3 text-sm">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs text-muted">{t.orthography}:</span>
-                  <div
-                    role="radiogroup"
-                    aria-label={t.orthography}
-                    className="inline-flex rounded-control border border-line bg-raised p-0.5 text-xs"
+              {(["official", "classical"] as const).map((std) => {
+                const active = standard === std;
+                return (
+                  <button
+                    key={std}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => {
+                      setStandard(std);
+                      writeModeCookieClient(std);
+                    }}
+                    className={`min-h-8 rounded-[4px] px-3 py-1 font-medium transition-colors ${
+                      active
+                        ? "border border-line-strong bg-raised text-ink"
+                        : "text-muted hover:text-ink"
+                    }`}
                   >
-                    {(["official", "classical"] as const).map((std) => {
-                      const active = standard === std;
-                      return (
-                        <button
-                          key={std}
-                          type="button"
-                          role="radio"
-                          aria-checked={active}
-                          onClick={() => {
-                            setStandard(std);
-                            writeModeCookieClient(std);
-                            setScanResult(null);
-                            setAiResult(null);
-                          }}
-                          className={`rounded-[4px] px-2.5 py-1 font-medium transition-colors ${
-                            active
-                              ? "border border-line/70 bg-paper text-ink shadow-xs"
-                              : "text-muted hover:text-ink"
-                          }`}
-                        >
-                          {t.modes[std]}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-xs text-muted">Паказ правак:</span>
-                  <div
-                    role="radiogroup"
-                    aria-label="Паказ правак"
-                    className="inline-flex rounded-control border border-line bg-raised p-0.5 text-xs"
-                  >
-                    {(
-                      [
-                        ["highlights", t.skazyCleanText],
-                        ["inline", t.skazyInlineDiff],
-                      ] as const
-                    ).map(([modeKey, label]) => {
-                      const active = diffView === modeKey;
-                      return (
-                        <button
-                          key={modeKey}
-                          type="button"
-                          role="radio"
-                          aria-checked={active}
-                          onClick={() => setDiffView(modeKey)}
-                          className={`rounded-[4px] px-2.5 py-1 font-medium transition-colors ${
-                            active
-                              ? "border border-line/70 bg-paper text-ink shadow-xs"
-                              : "text-muted hover:text-ink"
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              </div>
-            </motion.div>
+                    {t.modes[std]}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={returnToEdit}
+                className="inline-flex min-h-9 shrink-0 items-center rounded-control border border-line-strong bg-paper px-3 text-xs font-medium text-ink hover:bg-line"
+              >
+                {t.skazyEditText}
+              </button>
+              <span className="hidden text-xs text-muted sm:inline">
+                {aiResult
+                  ? `${t.modes[aiResult.standard]} · правак: ${activeAiEditsCount} з ${aiResult.edits_count}`
+                  : scanResult
+                    ? `${t.modes[scanResult.standard]} · заўваг: ${scanResult.summary.flagged}`
+                    : null}
+              </span>
+            </div>
           )}
-        </AnimatePresence>
 
-        <textarea
-          value={text}
-          onChange={(e) => handleTextChange(e.target.value)}
-          maxLength={MAX_CHARS}
-          rows={5}
-          placeholder={t.skazyPlaceholder}
-          aria-label={t.skazyTitle}
-          className="w-full resize-y rounded-control border border-line-strong bg-paper p-3.5 text-base leading-[1.6] text-ink outline-none placeholder:text-muted focus:border-rust"
-        />
+          <div className="flex items-center gap-3">
+            {!inReview && !text && (
+              <button
+                type="button"
+                onClick={() => setText(t.skazyExampleText)}
+                className="min-h-9 text-xs font-medium text-rust hover:text-rust-hover"
+              >
+                {t.skazyExamplePrompt}
+              </button>
+            )}
+            {!inReview && text && (
+              <button
+                type="button"
+                onClick={() => setText("")}
+                className="min-h-9 text-xs text-muted hover:text-ink"
+              >
+                {t.clear}
+              </button>
+            )}
+            {!inReview ? (
+              <span className="text-xs text-muted">
+                {text.length} / {MAX_CHARS}
+              </span>
+            ) : (
+              <button
+                type="button"
+                onClick={copyCurrent}
+                className="inline-flex min-h-9 items-center rounded-control border border-line-strong bg-paper px-3 text-xs font-medium text-ink hover:bg-line"
+              >
+                {copied ? t.skazyCopied : t.skazyCopy}
+              </button>
+            )}
+          </div>
+        </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              disabled={!trimmed || busy}
-              onClick={runScan}
-              className="inline-flex h-11 items-center justify-center rounded-control border border-line-strong bg-paper px-4 text-sm font-medium text-ink hover:bg-line disabled:text-ink/70 disabled:opacity-60"
-            >
-              {scanMut.isPending ? t.skazyScanning : t.skazyScan}
-            </button>
-            <div className="relative inline-flex">
+        {/* Body: textarea in edit mode, clickable tokens in review mode */}
+        <div className="px-4 py-4 md:px-6 md:py-5">
+          {!inReview && (
+            <textarea
+              value={text}
+              onChange={(e) => setText(e.target.value)}
+              maxLength={MAX_CHARS}
+              rows={6}
+              placeholder={t.skazyPlaceholder}
+              aria-label={t.skazyTitle}
+              className="min-h-[180px] w-full resize-y bg-transparent text-base leading-[1.7] text-ink outline-none placeholder:text-muted md:min-h-[220px] md:text-lg"
+            />
+          )}
+
+          {aiResult && (
+            <div className="flex flex-col gap-3">
+              {aiResult.edits_count === 0 ? (
+                <p className="text-sm text-yes-fg">{t.skazyNoEdits}</p>
+              ) : (
+                <p className="text-xs text-muted">
+                  Націсніце на падкрэсленую праўку, каб праглядзець або адмяніць яе.
+                </p>
+              )}
+              <p className="whitespace-pre-wrap text-base leading-[1.85] text-ink md:text-lg">
+                {aiResult.segments.map((seg, idx) => {
+                  if (seg.kind === "equal") {
+                    return <span key={idx}>{seg.replacement}</span>;
+                  }
+                  const isRolledBack = Boolean(rolledBack[idx]);
+                  const selected = idx === selectedSegIndex;
+                  const shownText = isRolledBack
+                    ? seg.original || "∅"
+                    : seg.replacement || "∅";
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      data-skazy-token="true"
+                      onClick={(e) => {
+                        setSelectedTokenIndex(null);
+                        setSelectedSegIndex(idx);
+                        positionPopoverFor(e.currentTarget);
+                      }}
+                      className={`inline rounded-[3px] px-1 text-left transition-colors ${
+                        selected ? "ring-2 ring-rust" : ""
+                      } ${
+                        isRolledBack
+                          ? "bg-line/45 text-ink underline decoration-muted/85 decoration-dashed decoration-2 underline-offset-4 hover:bg-line/70"
+                          : "bg-ai-bg font-medium text-ai-fg underline decoration-ai-border decoration-2 underline-offset-4 hover:brightness-110"
+                      }`}
+                    >
+                      {shownText}
+                    </button>
+                  );
+                })}
+              </p>
+            </div>
+          )}
+
+          {scanResult && !aiResult && (
+            <div className="flex flex-col gap-3">
+              <p className="text-xs text-muted">
+                {scanResult.summary.flagged > 0
+                  ? "Націсніце на выдзеленае слова, каб убачыць тлумачэнне і варыянты."
+                  : "Словы правераны — заўваг няма."}
+              </p>
+              <p className="whitespace-pre-wrap text-base leading-[1.85] text-ink md:text-lg">
+                {scanResult.tokens.map((tok, idx) => {
+                  const applied = appliedScanFixes[idx];
+                  if (applied) {
+                    const selected = idx === selectedTokenIndex;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        data-skazy-token="true"
+                        onClick={(e) => {
+                          setSelectedSegIndex(null);
+                          setSelectedTokenIndex(idx);
+                          positionPopoverFor(e.currentTarget);
+                        }}
+                        className={`inline rounded-[3px] border border-yes-border/60 bg-yes-bg px-1 font-medium text-yes-fg underline decoration-yes-border decoration-2 underline-offset-4 ${
+                          selected ? "ring-2 ring-rust" : ""
+                        }`}
+                      >
+                        {applied}
+                      </button>
+                    );
+                  }
+                  if (tok.is_word && tok.status !== "ok") {
+                    const selected = idx === selectedTokenIndex;
+                    return (
+                      <button
+                        key={idx}
+                        type="button"
+                        data-skazy-token="true"
+                        onClick={(e) => {
+                          setSelectedSegIndex(null);
+                          setSelectedTokenIndex(idx);
+                          positionPopoverFor(e.currentTarget);
+                        }}
+                        className={scanTokenClasses(tok.status, selected)}
+                      >
+                        {tok.text}
+                      </button>
+                    );
+                  }
+                  return <span key={idx}>{tok.text}</span>;
+                })}
+              </p>
+            </div>
+          )}
+        </div>
+
+        {/* Bottom action bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 md:px-6">
+          <span className="hidden text-xs text-muted sm:inline">
+            Слоўнікавая праверка працуе без ліміту ШІ
+          </span>
+          <div className="flex w-full items-center justify-end gap-2.5 sm:w-auto">
+            {!aiResult && (
+              <button
+                type="button"
+                disabled={!trimmed || busy}
+                onClick={runScan}
+                className="inline-flex h-11 flex-1 items-center justify-center rounded-control border border-line-strong bg-paper px-4 text-sm font-medium text-ink hover:bg-line disabled:text-ink/70 disabled:opacity-60 sm:flex-initial"
+              >
+                {scanMut.isPending ? t.skazyScanning : t.skazyScan}
+              </button>
+            )}
+            <div className="relative inline-flex flex-1 sm:flex-initial">
               <button
                 type="button"
                 data-credits-trigger={noCredits ? "true" : undefined}
@@ -284,7 +621,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                   }
                   runAi();
                 }}
-                className={`inline-flex h-11 items-center justify-center gap-2 rounded-control border px-4 text-sm font-medium disabled:border-line-strong disabled:bg-paper disabled:text-ink/70 disabled:opacity-60 disabled:hover:brightness-100 ${
+                className={`inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-control border px-4 text-sm font-medium disabled:border-line-strong disabled:bg-paper disabled:text-ink/70 disabled:opacity-60 disabled:hover:brightness-100 sm:w-auto ${
                   noCredits
                     ? "cursor-not-allowed border-line-strong bg-paper text-muted"
                     : "border-ai-border bg-ai-bg text-ai-fg hover:brightness-110"
@@ -298,22 +635,43 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                   open={limitOpen}
                   onClose={() => setLimitOpen(false)}
                   credits={credits}
-                  align="left"
+                  align="right"
                 />
               )}
             </div>
-            {text && (
-              <button
-                type="button"
-                onClick={() => handleTextChange("")}
-                className="px-2 text-sm text-muted hover:text-ink"
-              >
-                {t.clear}
-              </button>
-            )}
           </div>
         </div>
+
+        {/* Desktop anchored popover */}
+        {popupBody && anchorPos && (
+          <div
+            ref={desktopPopupRef}
+            role="dialog"
+            aria-label="Дэталі праўкі"
+            style={{
+              left: anchorPos.left,
+              top: anchorPos.top,
+              width: POPUP_WIDTH,
+              transform: anchorPos.placement === "above" ? "translateY(-100%)" : undefined,
+            }}
+            className="absolute z-30 hidden rounded-card border border-line-strong bg-paper p-4 shadow-2xl md:block"
+          >
+            {popupBody}
+          </div>
+        )}
       </section>
+
+      {/* Mobile / Telegram bottom-pinned card */}
+      {popupBody && (
+        <div
+          ref={mobilePopupRef}
+          role="dialog"
+          aria-label="Дэталі праўкі"
+          className="fixed inset-x-3 bottom-4 z-40 rounded-card border border-line-strong bg-paper p-4 shadow-2xl md:hidden"
+        >
+          {popupBody}
+        </div>
+      )}
 
       {scanMut.error && (
         <div role="alert" className="rounded-control border border-no-border bg-no-bg p-3 text-sm text-no-fg">
@@ -325,154 +683,6 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
         <div role="alert" className="rounded-control border border-no-border bg-no-bg p-3 text-sm text-no-fg">
           {errorText(aiMut.error)}
         </div>
-      )}
-
-      {scanResult && !aiResult && (
-        <section className="flex flex-col gap-4 rounded-card border border-line bg-raised p-4 md:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3 text-sm">
-            <span className="font-medium text-ink">
-              Слоўнікавая праверка ({t.modes[scanResult.standard].toLowerCase()})
-            </span>
-            <span className="text-muted">
-              Слоў: <strong className="text-ink">{scanResult.summary.total_words}</strong> · З
-              заўвагамі: <strong className="text-ink">{scanResult.summary.flagged}</strong>
-            </span>
-          </div>
-
-          <p className="whitespace-pre-wrap text-base leading-[1.75] text-ink">
-            {scanResult.tokens.map((tok, idx) =>
-              tok.is_word && tok.status !== "ok" ? (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setSelectedTokenIndex(idx)}
-                  onMouseEnter={() => setSelectedTokenIndex(idx)}
-                  className={tokenClasses(tok.status, idx === selectedTokenIndex)}
-                >
-                  {tok.text}
-                </button>
-              ) : (
-                <span key={idx}>{tok.text}</span>
-              ),
-            )}
-          </p>
-
-          {selectedToken && selectedToken.status !== "ok" && (
-            <div className="flex flex-col gap-2 rounded-control border border-line bg-paper p-3.5 text-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <strong className="font-serif text-lg text-ink">{selectedToken.text}</strong>
-                  <span className="rounded bg-raised px-2 py-0.5 text-xs text-muted">
-                    {STATUS_LABEL[selectedToken.status]}
-                  </span>
-                </div>
-                {selectedToken.key && (
-                  <Link
-                    href={wordPath(selectedToken.key)}
-                    className="text-xs font-medium text-rust hover:text-rust-hover"
-                  >
-                    Адкрыць у слоўніку →
-                  </Link>
-                )}
-              </div>
-              {selectedToken.note && <p className="text-muted">{selectedToken.note}</p>}
-              {selectedToken.suggestions.length > 0 && (
-                <p className="text-ink">
-                  Варыянты са слоўнікаў:{" "}
-                  <span className="font-medium text-rust">
-                    {selectedToken.suggestions.join(", ")}
-                  </span>
-                </p>
-              )}
-            </div>
-          )}
-        </section>
-      )}
-
-      {aiResult && (
-        <section className="flex flex-col gap-4 rounded-card border border-ai-border/60 bg-raised p-4 md:p-6">
-          <div className="flex items-center justify-between gap-3 border-b border-line pb-3">
-            <div className="flex items-center gap-2">
-              <SparkleIcon size={16} className="text-rust" />
-              <span className="text-sm font-medium text-ink">
-                Выпраўлены тэкст ({aiResult.edits_count})
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={copyCorrected}
-              className="rounded-control border border-line-strong bg-paper px-3 py-1 text-xs font-medium text-ink hover:bg-line"
-            >
-              {copied ? t.skazyCopied : t.skazyCopy}
-            </button>
-          </div>
-
-          {aiResult.edits_count === 0 ? (
-            <p className="text-sm text-muted">{t.skazyNoEdits}</p>
-          ) : (
-            <p className="whitespace-pre-wrap text-base leading-[1.8] text-ink">
-              {aiResult.segments.map((seg, idx) => {
-                if (seg.kind === "equal") {
-                  return <span key={idx}>{seg.replacement}</span>;
-                }
-                const selected = idx === selectedSegIndex;
-                return (
-                  <button
-                    key={idx}
-                    type="button"
-                    onClick={() => setSelectedSegIndex(idx)}
-                    onMouseEnter={() => setSelectedSegIndex(idx)}
-                    className={`inline rounded-[3px] px-1 text-left transition-colors ${
-                      selected ? "ring-2 ring-rust" : ""
-                    } bg-ai-bg text-ink underline decoration-ai-border decoration-2 underline-offset-2`}
-                  >
-                    {diffView === "inline" && seg.original && (
-                      <del className="mr-1.5 text-no-fg decoration-no-fg/80">{seg.original}</del>
-                    )}
-                    <span className="font-medium text-ai-fg">
-                      {seg.replacement || (diffView === "highlights" ? "∅" : "")}
-                    </span>
-                  </button>
-                );
-              })}
-            </p>
-          )}
-
-          {selectedSeg && selectedSeg.kind === "change" && (
-            <div className="flex flex-col gap-2 rounded-control border border-line bg-paper p-3.5 text-sm">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  {selectedSeg.original && (
-                    <span className="text-no-fg line-through">{selectedSeg.original}</span>
-                  )}
-                  <span className="text-muted">→</span>
-                  <span className="font-medium text-ink">
-                    {selectedSeg.replacement || "(выдалена)"}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  {selectedSeg.category && (
-                    <span className="rounded bg-raised px-2 py-0.5 text-muted">
-                      {CATEGORY_LABEL[selectedSeg.category]}
-                    </span>
-                  )}
-                  {selectedSeg.verified !== null && (
-                    <span
-                      className={`rounded px-2 py-0.5 ${
-                        selectedSeg.verified
-                          ? "bg-yes-bg text-yes-fg"
-                          : "bg-raised text-muted"
-                      }`}
-                    >
-                      {selectedSeg.verified ? "ёсць у слоўніках" : t.aiUnverified}
-                    </span>
-                  )}
-                </div>
-              </div>
-              {selectedSeg.reason && <p className="text-ink/90">{selectedSeg.reason}</p>}
-            </div>
-          )}
-        </section>
       )}
     </div>
   );

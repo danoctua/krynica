@@ -26,7 +26,7 @@ export function Result({
   // Lives inside the primary verdict block on both desktop and mobile (above sources on mobile).
   const actions = (
     <div className="order-4 flex flex-col gap-3 pt-1" data-testid="ai-action">
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex items-center gap-2 sm:gap-2.5">
         <ShareButton word={data.key} mode={mode} />
         {!aiOpen && <AiTrigger onClick={() => setAiOpen(true)} cached={cached} />}
       </div>

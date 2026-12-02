@@ -20,33 +20,48 @@ function WordOfDayBlock({ data }: { data: WordOfDay }) {
   const { result } = data;
   // The official spelling leads; the classical one is added only when it is spelled differently.
   const classical = result.bridge?.to_standard === "classical" ? result.bridge.lemma : null;
-  const pos = result.pos ? t.pos[result.pos] : null;
-  const details = [pos, result.gloss ? t.inRussian(result.gloss.ru).replace(/\.$/, "") : null]
-    .filter(Boolean)
-    .join(" · ");
+  const pos = result.pos ? t.pos[result.pos]?.toLowerCase() : null;
+  const definition = result.definition?.text;
   return (
     <section className="flex flex-col" data-testid="word-of-day">
-      <h2 className="mb-1.5 text-sm font-medium text-muted">{t.wordOfDay}</h2>
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="text-sm font-medium text-muted">{t.wordOfDay}</h2>
+      </div>
       <WordLink
         word={result.key}
         counted={false}
-        className="group flex flex-col gap-2 border-y border-line py-4"
+        className="group flex flex-col gap-2.5 rounded-card border border-line border-t-2 border-t-rust bg-raised p-5 transition-colors hover:border-line-strong md:p-6"
       >
-        <span
-          lang="be"
-          className="font-serif text-[32px] leading-[1.1] font-medium group-hover:text-rust"
-        >
-          {result.lemma}
-          {classical && (
-            <>
-              {" "}
-              <span data-testid="word-of-day-classical" className="text-lg font-normal text-muted">
-                ({t.classicalShort} {classical})
-              </span>
-            </>
-          )}
-        </span>
-        {details && <span className="text-base text-muted">{details}</span>}
+        <div className="flex items-start justify-between gap-3">
+          <span
+            lang="be"
+            className="font-serif text-[30px] leading-[1.15] font-medium group-hover:text-rust md:text-[34px]"
+          >
+            {result.lemma}
+            {classical && (
+              <>
+                {" "}
+                <span data-testid="word-of-day-classical" className="text-lg font-normal text-muted">
+                  ({t.classicalShort} {classical})
+                </span>
+              </>
+            )}
+            {pos && (
+              <>
+                {" "}
+                <span className="font-sans text-base font-normal text-muted">({pos})</span>
+              </>
+            )}
+          </span>
+          <span className="mt-1 shrink-0 text-sm text-rust/80 group-hover:text-rust" aria-hidden="true">
+            →
+          </span>
+        </div>
+        {definition && (
+          <p className="line-clamp-3 text-sm leading-relaxed text-muted md:text-base">
+            {definition}
+          </p>
+        )}
       </WordLink>
     </section>
   );
@@ -69,7 +84,7 @@ function WordList({
 }) {
   return (
     <section className="flex flex-col" data-testid={testId}>
-      <h2 className="mb-1.5 text-sm font-medium text-muted">{title}</h2>
+      <h2 className="mb-2 text-sm font-medium text-muted">{title}</h2>
       <ul className="border-b border-line">
         {items.map((item) => (
           <li key={item.word} className="border-t border-line">
@@ -81,7 +96,12 @@ function WordList({
               <span lang={item.lang} className="font-serif text-lg font-medium group-hover:text-rust">
                 {item.text}
               </span>
-              <span className="text-sm text-muted">{item.label}</span>
+              <span className="flex items-center gap-2 text-sm text-muted">
+                <span>{item.label}</span>
+                <span className="text-rust/80 group-hover:text-rust" aria-hidden="true">
+                  →
+                </span>
+              </span>
             </WordLink>
           </li>
         ))}
@@ -112,7 +132,7 @@ export function HomeSections({ initial }: { initial?: HomeData }) {
   });
   const words = popular.data?.words ?? [];
   return (
-    <>
+    <div className="grid grid-cols-1 gap-8 md:grid-cols-2 md:items-start">
       {wordOfDay.data && <WordOfDayBlock data={wordOfDay.data} />}
       {words.length >= POPULAR_MIN ? (
         <WordList
@@ -137,6 +157,6 @@ export function HomeSections({ initial }: { initial?: HomeData }) {
           }))}
         />
       )}
-    </>
+    </div>
   );
 }
