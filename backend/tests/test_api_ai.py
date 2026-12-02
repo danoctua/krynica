@@ -7,6 +7,7 @@ from app.services.ai import FakeClient, prune_stale_cache
 from app.sources import SOURCES
 
 ANSWER = {
+    "evidence_check": "official=no, classical=no, polish loanword",
     "likely_origin": "polonism",
     "summary": "Запазычанне з польскай мовы.",
     "alternatives_official": ["месца", "выдуманка"],
@@ -50,7 +51,10 @@ async def test_answer_is_verified_then_cached(make_client, db):
     assert classical == {"месца": True, "планета": False}
     second = (await ask(client, "МЕЙСЦА")).json()
     assert second["cached"] is True and len(stub.prompts) == 1
+    assert "evidence_check" not in body
     assert await db.fetchval("SELECT model FROM ai_cache") == "stub-model"
+    stored = json.loads(await db.fetchval("SELECT response_json::text FROM ai_cache"))
+    assert "evidence_check" not in stored
     check = await client.get("/api/check", params={"q": "мейсца"})
     assert check.json()["ai_cached"] == {"likely_origin": "polonism", "suggestion": "месца"}
 
@@ -59,8 +63,9 @@ async def test_prompt_carries_database_facts(make_client):
     stub = StubClient()
     await ask(make_client(stub))
     (prompt,) = stub.prompts
-    assert "WORD: «мейсца»" in prompt
-    assert "official=not found; classical=not found" in prompt
+    assert "<word>мейсца</word>" in prompt
+    assert "<db>" in prompt
+    assert "official=no; classical=no" in prompt
     assert "месца (official+classical)" in prompt
 
 
