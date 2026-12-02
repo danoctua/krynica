@@ -42,17 +42,24 @@ def subject_for(ip: str, secret: str, now: datetime) -> str:
     return f"ip:{visitor(ip, secret, f'week:{week_start(now)}')}"
 
 
+def ip_cap_subject_for(ip: str, secret: str, now: datetime) -> str:
+    return f"ipcap:{visitor(ip, secret, f'week:{week_start(now)}')}"
+
+
 def _credits(limit: int, used: int, now: datetime, enabled: bool = True) -> Credits:
     return Credits(
         enabled=enabled, limit=limit, remaining=max(0, limit - used), resets_at=resets_at(now)
     )
 
 
+async def used(session: AsyncSession, subject: str, now: datetime) -> int:
+    return await session.scalar(_USED, {"subject": subject, "week": week_start(now)}) or 0
+
+
 async def status(
     session: AsyncSession, subject: str, limit: int, now: datetime, enabled: bool = True
 ) -> Credits:
-    used = await session.scalar(_USED, {"subject": subject, "week": week_start(now)}) or 0
-    return _credits(limit, used, now, enabled)
+    return _credits(limit, await used(session, subject, now), now, enabled)
 
 
 async def reserve(session: AsyncSession, subject: str, limit: int, now: datetime) -> Credits:

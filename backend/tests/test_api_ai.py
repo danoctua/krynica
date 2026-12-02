@@ -2,7 +2,7 @@ import asyncio
 import json
 from datetime import UTC, datetime, timedelta
 
-from app.services import credits, ratelimit
+from app.services import credits, ratelimit, visitors
 from app.services.ai import FakeClient
 from app.sources import SOURCES
 
@@ -168,8 +168,10 @@ async def test_global_limit(make_client):
 
 async def test_ip_is_stored_hashed(make_client, db):
     await ask(make_client(StubClient()))
-    (subject,) = [r[0] for r in await db.fetch("SELECT subject FROM ai_credits")]
-    assert subject.startswith("ip:") and "127.0.0.1" not in subject
+    subjects = [r[0] for r in await db.fetch("SELECT subject FROM ai_credits")]
+    assert subjects
+    assert any(s.startswith("ip:") for s in subjects)
+    assert all("127.0.0.1" not in s for s in subjects)
 
 
 async def test_concurrent_requests_make_one_call(make_client):
@@ -266,3 +268,106 @@ async def test_old_records_are_deleted(make_client, db):
 
 def test_source_ids_are_unique():
     assert len({s.id for s in SOURCES}) == len(SOURCES)
+
+
+def test_visitor_cookie_signing_and_verification():
+    vid, token = visitors.issue_visitor_cookie("secret-a")
+    assert len(vid) == 24
+    assert visitors.parse_visitor_cookie(token, "secret-a") == vid
+    # Wrong secret, tampered signature, and malformed values are rejected.
+    assert visitors.parse_visitor_cookie(token, "secret-b") is None
+    raw_vid, raw_sig = token.split(".", 1)
+    bad_sig = ("0" if raw_sig[0] != "0" else "1") + raw_sig[1:]
+    assert visitors.parse_visitor_cookie(f"{raw_vid}.{bad_sig}", "secret-a") is None
+    for invalid in (None, "", "no-dot", f"short.{raw_sig}", f"{'z' * 24}.{raw_sig}"):
+        assert visitors.parse_visitor_cookie(invalid, "secret-a") is None
+
+
+async def test_same_wifi_visitors_get_independent_cookie_quotas(make_client):
+    stub = StubClient()
+    alice = make_client(stub, ip="198.51.100.10", ai_credits_per_week=1, ai_ip_credits_per_week=4)
+    bob = make_client(stub, ip="198.51.100.10", ai_credits_per_week=1, ai_ip_credits_per_week=4)
+
+    res_a = await alice.get("/api/ai-credits")
+    res_b = await bob.get("/api/ai-credits")
+    assert res_a.cookies["krynica_vid"] != res_b.cookies["krynica_vid"]
+
+    assert (await ask(alice, "словаа")).status_code == 200
+    assert (await ask(alice, "словаб")).status_code == 429
+    # Bob on the same IP still has his own credit.
+    assert (await ask(bob, "словав")).status_code == 200
+
+
+async def test_cookie_preserves_usage_across_ip_changes(make_client):
+    stub = StubClient()
+    wifi = make_client(stub, ip="198.51.100.10", ai_credits_per_week=2)
+    assert (await wifi.get("/api/ai-credits")).json()["remaining"] == 2
+    token = wifi.cookies["krynica_vid"]
+    assert (await ask(wifi, "словаа")).json()["credits"]["remaining"] == 1
+
+    # Switch to cellular IP while keeping the browser cookie.
+    cellular = make_client(stub, ip="203.0.113.77", ai_credits_per_week=2)
+    cellular.cookies.set("krynica_vid", token)
+    assert (await cellular.get("/api/ai-credits")).json()["remaining"] == 1
+    assert (await ask(cellular, "словаб")).json()["credits"]["remaining"] == 0
+    assert (await ask(cellular, "словав")).status_code == 429
+
+
+async def test_tampered_visitor_cookie_is_rejected_and_reissued(make_client, db):
+    stub = StubClient()
+    client = make_client(stub, ip="198.51.100.11", ai_credits_per_week=2)
+    client.cookies.set("krynica_vid", f"{'a' * 24}.{'0' * 16}")
+
+    # Direct POST with a forged cookie falls back to IP tracking.
+    assert (await ask(client, "словаа")).status_code == 200
+    subjects = [r[0] for r in await db.fetch("SELECT subject FROM ai_credits")]
+    assert any(s.startswith("ip:") for s in subjects)
+    assert not any(s.startswith("cid:") for s in subjects)
+
+    # GET /api/ai-credits replaces the invalid cookie with a fresh signed one.
+    refreshed = await client.get("/api/ai-credits")
+    new_token = refreshed.cookies.get("krynica_vid")
+    assert new_token is not None
+    secret = client._transport.app.state.settings.ip_hash_secret
+    assert visitors.parse_visitor_cookie(new_token, secret)
+
+
+async def test_household_ip_ceiling_and_refund(make_client, db):
+    stub = StubClient(
+        json.dumps(ANSWER, ensure_ascii=False),
+        json.dumps(ANSWER, ensure_ascii=False),
+        RuntimeError("boom"),
+        json.dumps(ANSWER, ensure_ascii=False),
+    )
+    opts = {"ip": "198.51.100.50", "ai_credits_per_week": 2, "ai_ip_credits_per_week": 2}
+    one = make_client(stub, **opts)
+    two = make_client(stub, **opts)
+    three = make_client(stub, **opts)
+    for c in (one, two, three):
+        await c.get("/api/ai-credits")
+
+    assert (await ask(one, "словаа")).status_code == 200
+    assert (await ask(two, "словаб")).status_code == 200
+    # Third device on the same IP hits the household ceiling even with 2 personal credits left.
+    blocked = await ask(three, "словав")
+    assert blocked.status_code == 429 and blocked.json()["detail"] == "no_credits"
+    assert (await three.get("/api/ai-credits")).json()["remaining"] == 0
+    # Dropping cookies on the same IP cannot bypass the household ceiling either.
+    cookieless = make_client(stub, **opts)
+    assert (await cookieless.post("/api/ai-analyze", json={"q": "словав"})).status_code == 429
+
+    # A different IP is unaffected.
+    other_ip = make_client(
+        stub, ip="198.51.100.51", ai_credits_per_week=2, ai_ip_credits_per_week=2
+    )
+    await other_ip.get("/api/ai-credits")
+    # Stub's 3rd reply raises RuntimeError -> 502 and must refund both cid: and ipcap:.
+    assert (await ask(other_ip, "словаг")).status_code == 502
+    assert (await other_ip.get("/api/ai-credits")).json()["remaining"] == 2
+    # 4th reply succeeds and consumes 1 from both cid: and ipcap:.
+    assert (await ask(other_ip, "словад")).status_code == 200
+    assert (await other_ip.get("/api/ai-credits")).json()["remaining"] == 1
+    ip_rows = await db.fetch(
+        "SELECT subject, used FROM ai_credits WHERE subject LIKE 'ipcap:%' ORDER BY used DESC"
+    )
+    assert [r["used"] for r in ip_rows] == [2, 1]

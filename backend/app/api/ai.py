@@ -19,11 +19,14 @@ from app.services.ai import AiFailed, AiUnavailable
 from app.services.credits import NoCredits
 from app.services.ratelimit import RateLimited, seconds_until
 from app.services.telegram import telegram_user_from_request
+from app.services.visitors import issue_visitor_cookie, parse_visitor_cookie
 
 router = APIRouter()
 
 REF_COOKIE = "krynica_ref"
 REF_MAX_AGE = 365 * 24 * 60 * 60
+VID_COOKIE = "krynica_vid"
+VID_MAX_AGE = 365 * 24 * 60 * 60
 
 
 def error(status: int, detail: str, body: dict | None = None, **headers: str) -> JSONResponse:
@@ -39,6 +42,12 @@ def client_ip(request: Request) -> str:
     return request.client.host if request.client else "unknown"
 
 
+def _visitor_id(request: Request) -> str | None:
+    return parse_visitor_cookie(
+        request.cookies.get(VID_COOKIE), request.app.state.settings.ip_hash_secret
+    )
+
+
 def _set_ref_cookie(response: JSONResponse | RedirectResponse, request: Request, code: str) -> None:
     response.set_cookie(
         key=REF_COOKIE,
@@ -51,14 +60,33 @@ def _set_ref_cookie(response: JSONResponse | RedirectResponse, request: Request,
     )
 
 
+def _set_vid_cookie(response: JSONResponse, request: Request, token: str) -> None:
+    response.set_cookie(
+        key=VID_COOKIE,
+        value=token,
+        max_age=VID_MAX_AGE,
+        path="/",
+        httponly=True,
+        samesite="lax",
+        secure=request.url.scheme == "https",
+    )
+
+
 @router.get("/api/ai-credits", response_model=Credits)
 async def ai_credits(request: Request):
+    tg_user = telegram_user_from_request(request)
+    vid = _visitor_id(request)
     balance = await request.app.state.analyzer.credits_for(
         client_ip(request),
         referral_code=request.cookies.get(REF_COOKIE),
-        tg_user=telegram_user_from_request(request),
+        tg_user=tg_user,
+        visitor_id=vid,
     )
-    return JSONResponse(balance.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
+    response = JSONResponse(balance.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
+    if vid is None and tg_user is None:
+        _, token = issue_visitor_cookie(request.app.state.settings.ip_hash_secret)
+        _set_vid_cookie(response, request, token)
+    return response
 
 
 @router.post("/api/ai-analyze", response_model=AiResponse)
@@ -70,6 +98,7 @@ async def ai_analyze(request: Request, body: AiRequest):
             client_ip(request),
             referral_code=request.cookies.get(REF_COOKIE),
             tg_user=telegram_user_from_request(request),
+            visitor_id=_visitor_id(request),
         )
     except AiUnavailable:
         return error(503, "ai_unavailable")
@@ -104,6 +133,7 @@ async def ai_check_text(request: Request, body: TextScanRequest):
             client_ip(request),
             referral_code=request.cookies.get(REF_COOKIE),
             tg_user=telegram_user_from_request(request),
+            visitor_id=_visitor_id(request),
         )
         return JSONResponse(result.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
     except AiUnavailable:
@@ -145,6 +175,7 @@ async def redeem_referral(request: Request, body: ReferralRedeemRequest):
         client_ip(request),
         referral_code=row.code,
         tg_user=telegram_user_from_request(request),
+        visitor_id=_visitor_id(request),
     )
     response = JSONResponse(balance.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
     _set_ref_cookie(response, request, row.code)
@@ -157,6 +188,7 @@ async def clear_referral(request: Request):
         client_ip(request),
         referral_code=None,
         tg_user=telegram_user_from_request(request),
+        visitor_id=_visitor_id(request),
     )
     response = JSONResponse(balance.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
     response.delete_cookie(key=REF_COOKIE, path="/")

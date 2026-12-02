@@ -23,7 +23,7 @@ from app.schemas import (
     TextStatus,
     TextToken,
 )
-from app.services import credits, lookup, ratelimit
+from app.services import lookup, ratelimit
 from app.services.ai import AiFailed, AiUnavailable, Analyzer, call_ai
 from app.services.telegram import TelegramUser
 
@@ -418,6 +418,7 @@ async def check_text_ai(
     *,
     referral_code: str | None = None,
     tg_user: TelegramUser | None = None,
+    visitor_id: str | None = None,
 ) -> TextAiResponse:
     now = datetime.now(UTC)
     is_admin = analyzer._is_admin(tg_user)
@@ -427,15 +428,12 @@ async def check_text_ai(
         raise AiUnavailable
 
     async with analyzer.sessions() as session, session.begin():
-        subject, limit = await analyzer.resolve_quota(
-            session, client_ip, referral_code, tg_user, now
+        subject, limit, ip_cap_subject = await analyzer.resolve_quota(
+            session, client_ip, referral_code, tg_user, now, visitor_id=visitor_id
         )
-        try:
-            balance = await credits.reserve(session, subject, limit, now)
-        except credits.NoCredits as spent:
-            spent.credits.is_admin = is_admin
-            raise
-        balance.is_admin = is_admin
+        balance = await analyzer._reserve(
+            session, subject, limit, ip_cap_subject, now, is_admin=is_admin
+        )
         await ratelimit.consume_global(session, analyzer.settings.ai_global_per_day, now)
 
     prompt = build_text_prompt(text, scan)
@@ -466,10 +464,16 @@ async def check_text_ai(
             if answer is None:
                 raise AiFailed
     except AiFailed:
-        await analyzer._refund(subject, now, release_global=False)
+        await analyzer._refund(
+            subject, now, release_global=False, ip_cap_subject=ip_cap_subject
+        )
         raise
     except asyncio.CancelledError:
-        refund = asyncio.ensure_future(analyzer._refund(subject, now, release_global=False))
+        refund = asyncio.ensure_future(
+            analyzer._refund(
+                subject, now, release_global=False, ip_cap_subject=ip_cap_subject
+            )
+        )
         analyzer._pending.add(refund)
         refund.add_done_callback(analyzer._pending.discard)
         await asyncio.shield(refund)

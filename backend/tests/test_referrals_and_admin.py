@@ -197,3 +197,36 @@ async def test_telegram_grant_measurement_and_global_cap(make_client):
         f"/api/admin/telegram/{USER_ID}", headers=admin_headers, json={"enabled": False}
     )
     assert (await client.get("/api/ai-credits", headers=tg_headers)).json()["limit"] == 1
+
+
+async def test_telegram_users_without_grant_use_tg_identity(make_client, db):
+    tg_one = {"X-Telegram-Init-Data": sign_init_data(777001)}
+    tg_two = {"X-Telegram-Init-Data": sign_init_data(777002)}
+
+    wifi = make_client(
+        StubClient(),
+        ip="198.51.100.88",
+        ai_credits_per_week=2,
+        telegram_bot_token=BOT_TOKEN,
+    )
+    # GET /api/ai-credits with Telegram auth does not issue a web visitor cookie.
+    credits_one = await wifi.get("/api/ai-credits", headers=tg_one)
+    assert credits_one.status_code == 200
+    assert "krynica_vid" not in credits_one.cookies
+
+    assert (await wifi.post("/api/ai-analyze", headers=tg_one, json={"q": "словаа"})).json()[
+        "credits"
+    ]["remaining"] == 1
+    # Second Telegram user on the same IP gets an independent tg:<id> quota.
+    assert (await wifi.get("/api/ai-credits", headers=tg_two)).json()["remaining"] == 2
+
+    # Same Telegram user on a different IP keeps their usage.
+    cellular = make_client(
+        StubClient(),
+        ip="203.0.113.99",
+        ai_credits_per_week=2,
+        telegram_bot_token=BOT_TOKEN,
+    )
+    assert (await cellular.get("/api/ai-credits", headers=tg_one)).json()["remaining"] == 1
+    subjects = {r[0] for r in await db.fetch("SELECT subject FROM ai_credits")}
+    assert subjects == {"tg:777001"}
