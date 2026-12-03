@@ -4,6 +4,7 @@ import { test } from "node:test";
 import {
   decodeStartParam,
   encodeStartParam,
+  parseStartWord,
   telegramWordUrl,
   themeVariables,
 } from "./telegram-utils.ts";
@@ -13,6 +14,19 @@ test("start parameter is base64url UTF-8", () => {
   assert.equal(encoded, Buffer.from("сям'я", "utf8").toString("base64url"));
   assert.equal(decodeStartParam(encoded), "сям'я");
   assert.equal(decodeStartParam("!!!"), null);
+});
+
+test("parseStartWord extracts word and optional orthography mode", () => {
+  assert.deepEqual(parseStartWord(encodeStartParam("ровар")), { word: "ровар" });
+  assert.deepEqual(parseStartWord(encodeStartParam("official:снег")), {
+    word: "снег",
+    mode: "official",
+  });
+  assert.deepEqual(parseStartWord(encodeStartParam("classical:сьнег")), {
+    word: "сьнег",
+    mode: "classical",
+  });
+  assert.equal(parseStartWord("!!!"), null);
 });
 
 test("telegramWordUrl builds startapp link when configured", () => {

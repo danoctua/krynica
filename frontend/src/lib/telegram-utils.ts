@@ -139,7 +139,7 @@ export function encodeStartParam(value: string): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-/** `startapp` carries the word key as base64url (UTF-8). */
+/** `startapp` carries the word key as base64url (UTF-8), optionally prefixed with `<mode>:`. */
 export function decodeStartParam(value: string): string | null {
   try {
     const binary = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
@@ -148,6 +148,21 @@ export function decodeStartParam(value: string): string | null {
   } catch {
     return null;
   }
+}
+
+export function parseStartWord(
+  encoded: string,
+): { word: string; mode?: "all" | "official" | "classical" } | null {
+  const decoded = decodeStartParam(encoded);
+  if (!decoded) return null;
+  const colon = decoded.indexOf(":");
+  if (colon > 0) {
+    const prefix = decoded.slice(0, colon);
+    if (prefix === "official" || prefix === "classical" || prefix === "all") {
+      return { word: decoded.slice(colon + 1), mode: prefix };
+    }
+  }
+  return { word: decoded };
 }
 
 /** Build a `t.me` Mini App link with `startapp=<encoded-word>` when configured. */

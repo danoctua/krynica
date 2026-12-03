@@ -1,4 +1,5 @@
-from urllib.parse import quote
+import base64
+from urllib.parse import parse_qs, quote, urlparse
 
 import pytest
 
@@ -8,14 +9,14 @@ from tests.test_referrals_and_admin import BOT_TOKEN
 
 
 def _inline_client(make_client, bot: StubTelegramBot, **overrides):
-    return make_client(
-        StubClient(),
-        telegram_bot=bot,
-        telegram_bot_token=BOT_TOKEN,
-        telegram_webhook_secret="hook-secret",
-        public_site_url="https://krynica.essentis.xyz",
-        **overrides,
-    )
+    defaults = {
+        "telegram_bot": bot,
+        "telegram_bot_token": BOT_TOKEN,
+        "telegram_webhook_secret": "hook-secret",
+        "telegram_bot_username": "krynica_ai",
+        "public_site_url": "https://krynica.essentis.xyz",
+    }
+    return make_client(StubClient(), **(defaults | overrides))
 
 
 async def _send_inline(client, query: str, query_id: str = "iq-1"):
@@ -78,6 +79,24 @@ async def test_inline_matched_word_with_definition(make_client):
     cls_content = classical["input_message_content"]
     assert cls_content["link_preview_options"]["url"] == expected_classical_url
     assert cls_content["link_preview_options"]["prefer_large_media"] is True
+
+    for mode, item in (("official", official), ("classical", classical)):
+        button = item["reply_markup"]["inline_keyboard"][0][0]
+        assert button["text"] == "Адкрыць у Telegram"
+        assert button["url"].startswith("https://t.me/krynica_ai?startapp=")
+        param = parse_qs(urlparse(button["url"]).query)["startapp"][0]
+        decoded = base64.urlsafe_b64decode(param + "=" * (-len(param) % 4)).decode("utf-8")
+        assert decoded == f"{mode}:ровар"
+
+
+async def test_inline_omits_mini_app_button_when_bot_username_missing(make_client):
+    bot = StubTelegramBot()
+    client = _inline_client(make_client, bot, telegram_bot_username="")
+
+    res = await _send_inline(client, "ровар", query_id="iq-nobot")
+    assert res.status_code == 200
+    for item in bot.inline_answers[0]["results"]:
+        assert "reply_markup" not in item
 
 
 async def test_inline_single_standard_word_cross_references_other(make_client):

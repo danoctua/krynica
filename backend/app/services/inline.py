@@ -1,5 +1,6 @@
 """Telegram Bot inline query formatting and response handling."""
 
+import base64
 import hashlib
 import html
 import logging
@@ -46,6 +47,8 @@ EXISTS_SENTENCES: dict[InlineMode, str] = {
     "classical": "Ёсць у клясычным правапісе.",
 }
 
+MINI_APP_BUTTON_TEXT = "Адкрыць у Telegram"
+
 _TRAILING_PUNCT = re.compile(r"[.,;:—–-]+$")
 
 
@@ -81,7 +84,24 @@ def _missing_status_line(data: CheckResponse, mode: InlineMode) -> str:
     return "Няма ў клясычным правапісе"
 
 
-def _format_item(data: CheckResponse, key: str, site_url: str, mode: InlineMode) -> dict:
+def _encode_start_param(key: str, mode: InlineMode) -> str:
+    return base64.urlsafe_b64encode(f"{mode}:{key}".encode()).rstrip(b"=").decode("ascii")
+
+
+def _mini_app_url(bot_username: str, key: str, mode: InlineMode) -> str | None:
+    username = bot_username.strip().lstrip("@")
+    if not username:
+        return None
+    return f"https://t.me/{username}?startapp={_encode_start_param(key, mode)}"
+
+
+def _format_item(
+    data: CheckResponse,
+    key: str,
+    site_url: str,
+    mode: InlineMode,
+    bot_username: str = "",
+) -> dict:
     digest = hashlib.sha256(key.encode("utf-8")).hexdigest()[:16]
     result_id = f"{mode}:{digest}"
     page_url = f"{site_url.rstrip('/')}/w/{quote(key, safe='')}?mode={mode}"
@@ -126,7 +146,7 @@ def _format_item(data: CheckResponse, key: str, site_url: str, mode: InlineMode)
     link = f'<a href="{html.escape(page_url, quote=True)}">Крыніца</a>'
     message_text = f"{header}\n{body}\n\n{link}"
 
-    return {
+    article: dict = {
         "type": "article",
         "id": result_id,
         "title": title,
@@ -143,13 +163,23 @@ def _format_item(data: CheckResponse, key: str, site_url: str, mode: InlineMode)
             },
         },
     }
+    if mini_app_url := _mini_app_url(bot_username, key, mode):
+        article["reply_markup"] = {
+            "inline_keyboard": [[{"text": MINI_APP_BUTTON_TEXT, "url": mini_app_url}]]
+        }
+    return article
 
 
-def build_inline_results(data: CheckResponse, key: str, site_url: str) -> list[dict]:
+def build_inline_results(
+    data: CheckResponse,
+    key: str,
+    site_url: str,
+    bot_username: str = "",
+) -> list[dict]:
     """Build Official and Classical InlineQueryResultArticle options for a normalized word."""
     return [
-        _format_item(data, key, site_url, "official"),
-        _format_item(data, key, site_url, "classical"),
+        _format_item(data, key, site_url, "official", bot_username=bot_username),
+        _format_item(data, key, site_url, "classical", bot_username=bot_username),
     ]
 
 
@@ -173,7 +203,9 @@ async def handle_inline_query(
         data = await lookup.check(
             session, raw_query.strip(), key, "all", settings.effective_prompt_version
         )
-        results = build_inline_results(data, key, settings.site_url)
+        results = build_inline_results(
+            data, key, settings.site_url, bot_username=settings.telegram_bot_username
+        )
         cache_time = 300
 
     try:

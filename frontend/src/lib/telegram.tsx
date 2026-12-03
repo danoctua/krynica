@@ -21,7 +21,7 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { normalize, wordPath } from "./normalize";
 import { shareUrl, TELEGRAM_URL } from "./site";
 import { t } from "./strings";
-import { decodeStartParam, telegramWordUrl, themeVariables } from "./telegram-utils";
+import { parseStartWord, telegramWordUrl, themeVariables } from "./telegram-utils";
 
 interface TelegramState {
   inTelegram: boolean;
@@ -95,11 +95,12 @@ export function TelegramProvider({ children }: { children: ReactNode }) {
       router.replace("/admin");
       return;
     }
-    const key = encoded ? normalize(decodeStartParam(encoded) ?? "") : null;
+    const parsed = encoded ? parseStartWord(encoded) : null;
+    const key = parsed ? normalize(parsed.word) : null;
     // Open the linked word once; reloads and later navigation are left alone.
     if (key && window.location.pathname === "/" && !sessionStorage.getItem("startapp")) {
-      sessionStorage.setItem("startapp", key);
-      router.replace(wordPath(key));
+      sessionStorage.setItem("startapp", encoded ?? key);
+      router.replace(wordPath(key, parsed?.mode));
     }
   }, [queryClient, router]);
 
