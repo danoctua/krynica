@@ -35,7 +35,7 @@ const SOURCES = [
   },
   {
     name: "verbum.by",
-    use: "Тлумачальны, руска-беларускі і беларуска-рускі слоўнікі",
+    use: "Тлумачальны, этымалагічны, руска-беларускі і беларуска-рускі слоўнікі",
     license: "Ліцэнзія не пазначаная",
     url: "https://verbum.by",
   },
@@ -67,6 +67,22 @@ export default function PraPraekt() {
         </p>
       </div>
       <SupportSection />
+      <section className="flex flex-col gap-2">
+        <h2 className="font-display text-lg font-medium">{t.telegram}</h2>
+        <p className="text-base leading-[1.55]">
+          Крыніца таксама працуе ў Telegram — як міні-дадатак і для хуткай праверкі слоў у любым
+          чаце праз{" "}
+          <a
+            href="https://t.me/krynica_ai"
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium text-rust hover:text-rust-hover"
+          >
+            @krynica_ai
+          </a>
+          .
+        </p>
+      </section>
       <section className="flex flex-col gap-3">
         <h2 className="font-display text-lg font-medium">Як вызначаецца статус</h2>
         <ul className="flex flex-col">
