@@ -42,11 +42,6 @@ STANDARD_LABELS: dict[InlineMode, str] = {
     "classical": "Клясычны",
 }
 
-EXISTS_SENTENCES: dict[InlineMode, str] = {
-    "official": "Ёсць у афіцыйным правапісе.",
-    "classical": "Ёсць у клясычным правапісе.",
-}
-
 MINI_APP_BUTTON_TEXT = "Адкрыць у Telegram"
 
 _TRAILING_PUNCT = re.compile(r"[.,;:—–-]+$")
@@ -114,7 +109,6 @@ def _format_item(
         if matched and matched.definition and matched.definition.text
         else None
     )
-    definition = _truncate(raw_def, 240) if raw_def else None
     missing = None if matched else _missing_status_line(data, mode)
     label = STANDARD_LABELS[mode]
 
@@ -130,21 +124,8 @@ def _format_item(
     else:
         description = missing or ""
 
-    esc = lambda s: html.escape(s, quote=False)  # noqa: E731
-    if matched and pos_label:
-        header = f"<b>{esc(headword)}</b> ({esc(pos_label)})"
-    else:
-        header = f"<b>{esc(headword)}</b>"
-
-    if matched and definition:
-        body = esc(definition)
-    elif matched:
-        body = EXISTS_SENTENCES[mode]
-    else:
-        body = esc(missing or "")
-
     link = f'<a href="{html.escape(page_url, quote=True)}">Крыніца</a>'
-    message_text = f"{header}\n{body}\n\n{link}"
+    message_text = f"<b>{html.escape(headword, quote=False)}</b> — {link}"
 
     article: dict = {
         "type": "article",

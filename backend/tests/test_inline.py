@@ -66,9 +66,9 @@ async def test_inline_matched_word_with_definition(make_client):
 
     off_content = official["input_message_content"]
     assert off_content["parse_mode"] == "HTML"
-    assert off_content["message_text"].startswith("<b>ро́вар</b> (назоўнік)\nДвухколавая")
-    expected_link = f'<a href="{expected_official_url}">Крыніца</a>'
-    assert expected_link in off_content["message_text"]
+    assert off_content["message_text"] == (
+        f'<b>ро́вар</b> — <a href="{expected_official_url}">Крыніца</a>'
+    )
     assert off_content["link_preview_options"] == {
         "is_disabled": False,
         "url": expected_official_url,
@@ -107,18 +107,19 @@ async def test_inline_single_standard_word_cross_references_other(make_client):
     await _send_inline(client, "планета", query_id="iq-off")
     off_res, cls_res = bot.inline_answers[-1]["results"]
     assert off_res["title"].startswith("✓ ")
-    assert "Ёсць у афіцыйным правапісе." in off_res["input_message_content"]["message_text"]
+    assert off_res["input_message_content"]["message_text"].startswith("<b>плане́та</b> — ")
     assert cls_res["title"] == "✗ планета · Клясычны"
     assert cls_res["description"] == "Ёсць у афіцыйным правапісе"
-    assert "Ёсць у афіцыйным правапісе" in cls_res["input_message_content"]["message_text"]
+    assert cls_res["input_message_content"]["message_text"].startswith("<b>планета</b> — ")
 
     # Classical-only word: сьнег
     await _send_inline(client, "сьнег", query_id="iq-cls")
     off_res2, cls_res2 = bot.inline_answers[-1]["results"]
     assert off_res2["title"] == "✗ сьнег · Афіцыйны"
     assert off_res2["description"] == "Ёсць у клясычным правапісе"
-    assert "Ёсць у клясычным правапісе" in off_res2["input_message_content"]["message_text"]
+    assert off_res2["input_message_content"]["message_text"].startswith("<b>сьнег</b> — ")
     assert cls_res2["title"] == "✓ сьнег · Клясычны"
+    assert cls_res2["input_message_content"]["message_text"].startswith("<b>сьнег</b> — ")
 
 
 async def test_inline_unknown_word(make_client):
@@ -129,11 +130,15 @@ async def test_inline_unknown_word(make_client):
     off_res, cls_res = bot.inline_answers[0]["results"]
     assert off_res["title"] == "✗ мейсца · Афіцыйны"
     assert off_res["description"] == "Няма ў афіцыйным правапісе"
-    assert "Няма ў афіцыйным правапісе" in off_res["input_message_content"]["message_text"]
+    assert off_res["input_message_content"]["message_text"] == (
+        f'<b>мейсца</b> — <a href="https://krynica.essentis.xyz/w/{quote("мейсца")}?mode=official">Крыніца</a>'
+    )
 
     assert cls_res["title"] == "✗ мейсца · Клясычны"
     assert cls_res["description"] == "Няма ў клясычным правапісе"
-    assert "Няма ў клясычным правапісе" in cls_res["input_message_content"]["message_text"]
+    assert cls_res["input_message_content"]["message_text"] == (
+        f'<b>мейсца</b> — <a href="https://krynica.essentis.xyz/w/{quote("мейсца")}?mode=classical">Крыніца</a>'
+    )
 
 
 @pytest.mark.parametrize("bad_query", ["", "   ", "hello", "два словы", "<script>"])
