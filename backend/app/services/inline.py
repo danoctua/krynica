@@ -123,7 +123,7 @@ def _format_item(data: CheckResponse, key: str, site_url: str, mode: InlineMode)
     else:
         body = esc(missing or "")
 
-    link = f'<a href="{html.escape(page_url, quote=True)}">Крыніца · {label.lower()}</a>'
+    link = f'<a href="{html.escape(page_url, quote=True)}">Крыніца</a>'
     message_text = f"{header}\n{body}\n\n{link}"
 
     return {

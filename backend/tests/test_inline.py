@@ -66,7 +66,7 @@ async def test_inline_matched_word_with_definition(make_client):
     off_content = official["input_message_content"]
     assert off_content["parse_mode"] == "HTML"
     assert off_content["message_text"].startswith("<b>ро́вар</b> (назоўнік)\nДвухколавая")
-    expected_link = f'<a href="{expected_official_url}">Крыніца · афіцыйны</a>'
+    expected_link = f'<a href="{expected_official_url}">Крыніца</a>'
     assert expected_link in off_content["message_text"]
     assert off_content["link_preview_options"] == {
         "is_disabled": False,
