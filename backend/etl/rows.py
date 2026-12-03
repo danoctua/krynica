@@ -32,6 +32,8 @@ class LemmaRow:
     unmarked: bool = False
     gloss: str | None = None
     definition: str | None = None
+    examples: list[str] = field(default_factory=list)
+    etymology: str | None = None
 
     def sources_json(self) -> list[dict]:
         entries = []
@@ -45,7 +47,12 @@ class LemmaRow:
         if self.gloss:
             entries.append({"source": "brs", "gloss": self.gloss})
         if self.definition:
-            entries.append({"source": "tsblm2022", "definition": self.definition})
+            defn_entry: dict = {"source": "tsblm2022", "definition": self.definition}
+            if self.examples:
+                defn_entry["examples"] = self.examples
+            entries.append(defn_entry)
+        if self.etymology:
+            entries.append({"source": "esbm", "etymology": self.etymology})
         return entries
 
 
@@ -202,9 +209,13 @@ class Dataset:
                 row.gloss = gloss
                 self.stats["glosses"] += 1
 
-    def add_definitions(self, entries: Iterable[tuple[str, str]]) -> None:
+    def add_definitions(
+        self, entries: Iterable[tuple[str, str] | tuple[str, str, list[str]]]
+    ) -> None:
         seen: set[str] = set()
-        for headword, definition in entries:
+        for item in entries:
+            headword, definition = item[0], item[1]
+            examples = item[2] if len(item) > 2 else []
             key = key_of(headword)
             if key is None or key in seen:
                 continue
@@ -212,7 +223,20 @@ class Dataset:
             row = self.best_row(key)
             if row and (row.in_official or row.official_legacy):
                 row.definition = definition
+                row.examples = list(examples)[:5]
                 self.stats["definitions"] += 1
+
+    def add_etymologies(self, entries: Iterable[tuple[str, str]]) -> None:
+        seen: set[str] = set()
+        for headword, etymology in entries:
+            key = key_of(headword)
+            if key is None or key in seen:
+                continue
+            seen.add(key)
+            row = self.best_row(key)
+            if row and (row.in_official or row.official_legacy):
+                row.etymology = etymology
+                self.stats["etymologies"] += 1
 
     def add_translations(
         self, articles: Iterable[tuple[str, list[str]]]

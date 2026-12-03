@@ -79,6 +79,14 @@ SOURCES: list[SourceInfo] = [
         VERBUM_LICENSE,
         VERBUM_URL,
     ),
+    SourceInfo(
+        "esbm",
+        "Этымалагічны слоўнік беларускай мовы (1978–2017)",
+        "ЭСБМ",
+        "historical",
+        VERBUM_LICENSE,
+        VERBUM_URL,
+    ),
 ]
 
 BY_ID = {source.id: source for source in SOURCES}

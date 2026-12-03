@@ -1,6 +1,13 @@
 from lxml import etree
 
-from etl.parsers import grammardb, tarask_wordlist, verbum_dsl, verbum_rbs10, verbum_tsblm
+from etl.parsers import (
+    grammardb,
+    tarask_wordlist,
+    verbum_dsl,
+    verbum_esbm,
+    verbum_rbs10,
+    verbum_tsblm,
+)
 from etl.rows import Dataset
 
 RBS10 = """<style>.ms-2 {margin-left: 20px}</style>
@@ -129,14 +136,34 @@ def test_tsblm_parser():
     sample = [
         '<p><strong class="hw">ро́вар</strong>, -а, <i><v-abbr>м.</v-abbr></i></p>',
         '<p class="ms-2">Двухколавая машына для язды.</p>',
+        '<p class="ms-4"><v-ex><i>Е́хаць на ро́вары.</i></v-ex></p>',
         "<p><v-abbr>◊</v-abbr></p>",
         '<p class="ms-2"><strong class="phr">На ровары</strong> — хутка.</p>',
+        '<p class="ms-4"><v-ex><i>Ігнаруецца ў фразеалогіі.</i></v-ex></p>',
         "<hr/>",
         '<p><strong class="hw">снег</strong>, сне́гу, <i><v-abbr>м.</v-abbr></i></p>',
         '<p class="ms-2"><strong>1.</strong> Атмасферныя ападкі.</p>',
+        '<p class="ms-4"><v-ex><i>Выпаў першы снег.</i></v-ex></p>',
         "<hr/>",
     ]
     assert list(verbum_tsblm.parse_lines(sample)) == [
         ("ровар", "Двухколавая машына для язды."),
         ("снег", "Атмасферныя ападкі."),
+    ]
+    assert list(verbum_tsblm.parse_entries(sample)) == [
+        ("ровар", "Двухколавая машына для язды.", ["Ехаць на ровары."]),
+        ("снег", "Атмасферныя ападкі.", ["Выпаў першы снег."]),
+    ]
+
+
+def test_esbm_parser():
+    sample = [
+        '<p class="ms-0"><strong class="hw" id="ba">-ба</strong> суфікс.</p>',
+        "<hr/>",
+        '<p class="ms-0"><strong class="hw" id="rovar">ро́вар</strong> <v-abbr>м.</v-abbr> '
+        "Запазычана з <v-abbr>польск.</v-abbr> <i>rower</i>.</p>",
+        "<hr/>",
+    ]
+    assert list(verbum_esbm.parse_lines(sample)) == [
+        ("ровар", "м. Запазычана з польск. rower."),
     ]

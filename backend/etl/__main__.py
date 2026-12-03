@@ -15,6 +15,7 @@ SAMPLE_INPUTS = {
     "rbs10": SAMPLE_DIR / "rbs10.html",
     "brs": SAMPLE_DIR / "brs.dsl",
     "tsblm2022": SAMPLE_DIR / "tsblm2022.html",
+    "esbm": SAMPLE_DIR / "esbm.html",
 }
 
 
