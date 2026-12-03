@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "motion/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -18,38 +19,44 @@ export function Header() {
   const onWords = pathname === "/" || pathname.startsWith("/w/");
   const onSkazy = pathname.startsWith("/skazy");
 
-  // Telegram draws its own header; show a compact Sloвы / Skazy switcher (and Admin if allowed).
+  // Telegram draws its own header; show compact Wallet-style top bar pills.
   if (inTelegram) {
+    const tabs = [
+      { href: "/", label: t.words, active: onWords },
+      { href: "/skazy", label: t.sentences, active: onSkazy },
+    ];
     return (
-      <div className="flex items-center justify-between gap-3 pt-3 pb-3 text-sm">
+      <div className="flex items-center justify-between gap-3 pt-2 pb-3 text-sm">
         <nav
           aria-label="Раздзелы"
-          className="inline-flex rounded-control border border-line bg-raised p-0.5"
+          className="inline-flex h-9 items-center rounded-full border border-line bg-raised p-0.5"
         >
-          <Link
-            href="/"
-            className={`rounded-[4px] px-3 py-1 font-medium transition-colors ${
-              onWords
-                ? "border border-line/70 bg-paper text-ink shadow-xs"
-                : "text-muted hover:text-ink"
-            }`}
-          >
-            {t.words}
-          </Link>
-          <Link
-            href="/skazy"
-            className={`rounded-[4px] px-3 py-1 font-medium transition-colors ${
-              onSkazy
-                ? "border border-line/70 bg-paper text-ink shadow-xs"
-                : "text-muted hover:text-ink"
-            }`}
-          >
-            {t.sentences}
-          </Link>
+          {tabs.map((tab) => (
+            <Link
+              key={tab.href}
+              href={tab.href}
+              className={`relative flex h-full items-center rounded-full px-3.5 font-medium transition-colors ${
+                tab.active ? "text-ink" : "text-muted hover:text-ink"
+              }`}
+            >
+              {tab.active && (
+                <motion.span
+                  layoutId="tma-nav-pill"
+                  aria-hidden="true"
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                  className="absolute inset-0 rounded-full bg-paper shadow-xs ring-1 ring-line-strong/60"
+                />
+              )}
+              <span className="relative">{tab.label}</span>
+            </Link>
+          ))}
         </nav>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2">
           {isAdmin && (
-            <Link href="/admin" className="flex min-h-9 items-center text-rust hover:text-rust-hover">
+            <Link
+              href="/admin"
+              className="inline-flex h-9 items-center rounded-full border border-line bg-raised px-3 text-xs font-medium text-muted transition-colors hover:border-line-strong hover:text-ink"
+            >
               Admin
             </Link>
           )}

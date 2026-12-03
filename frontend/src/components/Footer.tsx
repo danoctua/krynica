@@ -5,6 +5,8 @@ import Link from "next/link";
 import { t } from "@/lib/strings";
 import { useTelegram } from "@/lib/telegram";
 
+import { ThemeToggle } from "./ThemeToggle";
+
 export function Footer() {
   if (useTelegram().inTelegram) {
     return (
@@ -24,9 +26,12 @@ export function Footer() {
         </a>{" "}
         @ {year}
       </span>
-      <Link href="/pra-praekt" className="hover:text-ink">
-        {t.about}
-      </Link>
+      <div className="flex items-center gap-4">
+        <ThemeToggle />
+        <Link href="/pra-praekt" className="hover:text-ink">
+          {t.about}
+        </Link>
+      </div>
     </footer>
   );
 }

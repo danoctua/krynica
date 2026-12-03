@@ -23,21 +23,37 @@ test.describe("word of the day spelling", () => {
     );
   test.afterAll(() => sql("TRUNCATE word_of_day"));
 
-  test("a different classical spelling follows in brackets", async ({ page }) => {
+  test("shows official spelling in official and all modes, without brackets", async ({ page }) => {
     choose("снег");
-    await page.goto("/");
-    const block = page.getByTestId("word-of-day");
-    await expect(block.getByRole("link")).toContainText("сне́г (кл. сьнег)");
-    await expect(block.getByTestId("word-of-day-classical")).toHaveText("(кл. сьнег)");
-    await expect(block).not.toContainText("афіцыйны");
+    for (const url of ["/", "/?mode=all"]) {
+      await page.goto(url);
+      const block = page.getByTestId("word-of-day");
+      await expect(block.getByRole("link")).toContainText("сне́г");
+      await expect(block).not.toContainText("кл.");
+      await expect(block).not.toContainText("сьнег");
+      await expect(block).not.toContainText("афіцыйны");
+    }
     await shoot(page, "16-word-of-day-pair");
+  });
+
+  test("shows classical spelling with official definition when classical mode is on", async ({
+    page,
+  }) => {
+    choose("снег");
+    await page.goto("/?mode=classical");
+    const block = page.getByTestId("word-of-day");
+    await expect(block.getByRole("link")).toContainText("сьнег");
+    await expect(block).not.toContainText("сне́г");
+    await expect(block).not.toContainText("кл.");
+    await block.getByRole("link").click();
+    await expect(page).toHaveURL(`/w/${encodeURIComponent("сьнег")}?mode=official`);
   });
 
   test("one spelling for both is shown once", async ({ page }) => {
     choose("ровар");
     await page.goto("/");
     await expect(page.getByTestId("word-of-day")).toContainText("ро́вар");
-    await expect(page.getByTestId("word-of-day-classical")).toHaveCount(0);
+    await expect(page.getByTestId("word-of-day")).not.toContainText("кл.");
   });
 });
 

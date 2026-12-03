@@ -21,7 +21,8 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { normalize, wordPath } from "./normalize";
 import { shareUrl, TELEGRAM_URL } from "./site";
 import { t } from "./strings";
-import { parseStartWord, telegramWordUrl, themeVariables } from "./telegram-utils";
+import { parseStartWord, telegramScheme, telegramWordUrl } from "./telegram-utils";
+import { THEME_COLORS } from "./theme-utils";
 
 interface TelegramState {
   inTelegram: boolean;
@@ -60,15 +61,29 @@ function start() {
     rawInitData = "";
   }
   themeParams.mountSync.ifAvailable();
+  miniApp.mountSync.ifAvailable();
   const apply = () => {
-    const root = document.documentElement;
-    const { variables, scheme } = themeVariables(themeParams.state());
-    for (const [name, value] of Object.entries(variables)) root.style.setProperty(name, value);
-    if (scheme) root.dataset.scheme = scheme;
+    let fallbackDark = true;
+    try {
+      if (miniApp.isMounted()) fallbackDark = miniApp.isDark();
+    } catch {
+      fallbackDark = true;
+    }
+    const scheme = telegramScheme(themeParams.state(), fallbackDark);
+    const color = THEME_COLORS[scheme];
+    document.documentElement.dataset.scheme = scheme;
+    if (miniApp.setHeaderColor.isAvailable() && miniApp.setHeaderColor.supports.rgb()) {
+      miniApp.setHeaderColor(color);
+    }
+    if (miniApp.setBackgroundColor.isAvailable()) {
+      miniApp.setBackgroundColor(color);
+    }
+    if (miniApp.setBottomBarColor.isAvailable()) {
+      miniApp.setBottomBarColor(color);
+    }
   };
   apply();
   themeParams.state.sub(apply);
-  miniApp.mountSync.ifAvailable();
   miniApp.ready.ifAvailable();
   mountMainButton.ifAvailable();
 }

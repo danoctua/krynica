@@ -5,6 +5,7 @@ import { MotionConfig } from "motion/react";
 import { useState, type ReactNode } from "react";
 
 import { TelegramProvider } from "@/lib/telegram";
+import { ThemeProvider } from "@/lib/theme";
 
 export function Providers({ children }: { children: ReactNode }) {
   const [client] = useState(
@@ -16,7 +17,9 @@ export function Providers({ children }: { children: ReactNode }) {
   return (
     <QueryClientProvider client={client}>
       <MotionConfig reducedMotion="user">
-        <TelegramProvider>{children}</TelegramProvider>
+        <TelegramProvider>
+          <ThemeProvider>{children}</ThemeProvider>
+        </TelegramProvider>
       </MotionConfig>
     </QueryClientProvider>
   );

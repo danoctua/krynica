@@ -3,7 +3,7 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import { usePathname } from "next/navigation";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { checkWord, sendHit } from "@/lib/api";
 import { hasHit, HIT_AFTER, reportHit } from "@/lib/hits";
@@ -13,7 +13,7 @@ import { t } from "@/lib/strings";
 import { useTelegram } from "@/lib/telegram";
 import type { CheckResponse, Mode } from "@/lib/types";
 
-import { HomeSections } from "./Home";
+import { HomeSections, type HomeData } from "./Home";
 import { SlidersIcon } from "./icons";
 import { OrthoToggle } from "./OrthoToggle";
 import { Result } from "./Result";
@@ -47,14 +47,14 @@ export function Search({
   initialMode = DEFAULT_MODE,
   initialOverrideMode = null,
   initialData,
-  home: homeSections,
+  initialHome,
 }: {
   initialKey?: string;
   initialMode?: Mode;
   initialOverrideMode?: Mode | null;
   initialData?: CheckResponse;
-  /** The server-rendered home blocks, when the page opened on the home address. */
-  home?: ReactNode;
+  /** The server-rendered home data, when the page opened on the home address. */
+  initialHome?: HomeData;
 }) {
   const [text, setText] = useState(initialKey);
   const [word, setWord] = useState(initialKey);
@@ -249,7 +249,11 @@ export function Search({
           </p>
         )}
 
-        {home && <div className="pt-2 md:pt-4">{homeSections ?? <HomeSections />}</div>}
+        {home && (
+          <div className="pt-2 md:pt-4">
+            <HomeSections initial={initialHome} mode={mode} />
+          </div>
+        )}
 
         {failed && !loading && (
           <div role="alert" className="flex flex-col items-start gap-1">

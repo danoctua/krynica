@@ -215,4 +215,10 @@ export const t = {
   skazyApplyFix: "Прымяніць",
   skazyRevertFix: "Вярнуць",
   skazyNoEdits: "Змен не спатрэбілася — тэкст выглядае добра.",
+  theme: {
+    label: "Тэма афармлення",
+    light: "Светлая тэма",
+    dark: "Цёмная тэма",
+    system: "Сістэмная тэма",
+  },
 };

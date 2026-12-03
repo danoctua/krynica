@@ -3,8 +3,9 @@
 import { useQuery } from "@tanstack/react-query";
 
 import { getPopular, getWordOfDay } from "@/lib/api";
+import { DEFAULT_MODE } from "@/lib/mode";
 import { t } from "@/lib/strings";
-import type { Popular, PopularWord, WordOfDay } from "@/lib/types";
+import type { Mode, Popular, PopularWord, WordOfDay } from "@/lib/types";
 
 import { WordLink } from "./WordLink";
 
@@ -16,10 +17,11 @@ export interface HomeData {
   popular: Popular | null;
 }
 
-function WordOfDayBlock({ data }: { data: WordOfDay }) {
+function WordOfDayBlock({ data, mode }: { data: WordOfDay; mode: Mode }) {
   const { result } = data;
-  // The official spelling leads; the classical one is added only when it is spelled differently.
-  const classical = result.bridge?.to_standard === "classical" ? result.bridge.lemma : null;
+  const classical = mode === "classical" && result.bridge?.to_standard === "classical";
+  const word = classical && result.bridge ? result.bridge.lemma : result.lemma;
+  const targetKey = classical && result.bridge ? result.bridge.key : result.key;
   const pos = result.pos ? t.pos[result.pos]?.toLowerCase() : null;
   const definition = result.definition?.text;
   return (
@@ -28,7 +30,7 @@ function WordOfDayBlock({ data }: { data: WordOfDay }) {
         <h2 className="text-sm font-medium text-muted">{t.wordOfDay}</h2>
       </div>
       <WordLink
-        word={result.key}
+        word={targetKey}
         counted={false}
         className="group flex flex-col gap-2.5 rounded-card border border-line border-t-2 border-t-rust bg-raised p-5 transition-colors hover:border-line-strong md:p-6"
       >
@@ -37,15 +39,7 @@ function WordOfDayBlock({ data }: { data: WordOfDay }) {
             lang="be"
             className="font-serif text-[30px] leading-[1.15] font-medium group-hover:text-rust md:text-[34px]"
           >
-            {result.lemma}
-            {classical && (
-              <>
-                {" "}
-                <span data-testid="word-of-day-classical" className="text-lg font-normal text-muted">
-                  ({t.classicalShort} {classical})
-                </span>
-              </>
-            )}
+            {word}
             {pos && (
               <>
                 {" "}
@@ -114,7 +108,13 @@ function WordList({
  * Word of the day and popular searches, below the search box on the home page. Their links are
  * not counted as searches, or the popular list would feed on itself.
  */
-export function HomeSections({ initial }: { initial?: HomeData }) {
+export function HomeSections({
+  initial,
+  mode = DEFAULT_MODE,
+}: {
+  initial?: HomeData;
+  mode?: Mode;
+}) {
   // Server-rendered data first; fetched in the browser after client-side navigation home.
   const wordOfDay = useQuery({
     queryKey: ["word-of-day"],
@@ -133,7 +133,7 @@ export function HomeSections({ initial }: { initial?: HomeData }) {
   const words = popular.data?.words ?? [];
   return (
     <div className="grid grid-cols-1 gap-8 md:grid-cols-2 md:items-start">
-      {wordOfDay.data && <WordOfDayBlock data={wordOfDay.data} />}
+      {wordOfDay.data && <WordOfDayBlock data={wordOfDay.data} mode={mode} />}
       {words.length >= POPULAR_MIN ? (
         <WordList
           title={t.popularTitle}

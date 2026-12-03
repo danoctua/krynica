@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 
-import { HomeSections, type HomeData } from "@/components/Home";
+import { type HomeData } from "@/components/Home";
 import { Search } from "@/components/Search";
 import { getPopular, getWordOfDay } from "@/lib/api";
 import { cacheEnabled } from "@/lib/cache";
@@ -31,7 +31,7 @@ export default async function Home({
     <Search
       initialMode={cookieMode}
       initialOverrideMode={urlMode}
-      home={<HomeSections initial={await load()} />}
+      initialHome={await load()}
     />
   );
 }

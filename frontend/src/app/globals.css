@@ -24,15 +24,24 @@
 }
 
 :root[data-scheme="light"] {
-  --muted: #52565c;
-  --line: #d4d6dc;
-  --line-strong: #aeb3be;
-  --yes-bg: #e8f4ec;
+  --paper: #f6f1e9;
+  --raised: #fbf8f3;
+  --ink: #1f1b18;
+  --muted: #665c52;
+  --line: #dfd7ca;
+  --line-strong: #c6bbb0;
+  --rust: #b85a2b;
+  --rust-hover: #9a471f;
+  --on-rust: #fbf8f3;
+  --yes-bg: #e7f3eb;
   --yes-border: #9bd1b0;
   --yes-fg: #145a32;
   --no-bg: #fcebe9;
   --no-border: #e8aaa2;
   --no-fg: #9f2318;
+  --ai-bg: #f3e4d8;
+  --ai-border: #d9b296;
+  --ai-fg: #8c3f18;
   color-scheme: light;
 }
 

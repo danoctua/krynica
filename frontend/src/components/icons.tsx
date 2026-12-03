@@ -83,6 +83,26 @@ export const SlidersIcon = (props: IconProps) => (
   </Svg>
 );
 
+export const SunIcon = ({ size = 15, ...props }: IconProps) => (
+  <Svg size={size} {...props}>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+  </Svg>
+);
+
+export const MoonIcon = ({ size = 15, ...props }: IconProps) => (
+  <Svg size={size} {...props}>
+    <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" />
+  </Svg>
+);
+
+export const MonitorIcon = ({ size = 15, ...props }: IconProps) => (
+  <Svg size={size} {...props}>
+    <rect x="2" y="3" width="20" height="14" rx="2" />
+    <path d="M8 21h8M12 17v4" />
+  </Svg>
+);
+
 /** The tick draws itself in. */
 export function CheckIcon({ size = 18 }: IconProps) {
   const reduced = useReducedMotion();

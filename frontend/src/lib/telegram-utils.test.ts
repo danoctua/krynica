@@ -5,8 +5,8 @@ import {
   decodeStartParam,
   encodeStartParam,
   parseStartWord,
+  telegramScheme,
   telegramWordUrl,
-  themeVariables,
 } from "./telegram-utils.ts";
 
 test("start parameter is base64url UTF-8", () => {
@@ -39,51 +39,12 @@ test("telegramWordUrl builds startapp link when configured", () => {
   assert.equal(telegramWordUrl("", "ровар"), null);
 });
 
-test("theme colours map onto the palette", () => {
-  const { variables, scheme } = themeVariables({
-    bg_color: "#f1f1f4",
-    secondaryBgColor: "#ffffff",
-    text_color: "#000000",
-  });
-  assert.deepEqual(variables, {
-    "--paper": "#f1f1f4",
-    "--raised": "#ffffff",
-    "--ink": "#000000",
-  });
-  assert.equal(scheme, "light");
-  assert.equal(themeVariables({ bg_color: "#17212b" }).scheme, "dark");
-  assert.equal(themeVariables({}).scheme, null);
-});
-
-test("telegram accent colours override rust and AI button tokens", () => {
-  const { variables } = themeVariables({
-    button_color: "#8774e1",
-    accent_text_color: "#a695e7",
-    button_text_color: "#ffffff",
-  });
-  assert.deepEqual(variables, {
-    "--rust": "#8774e1",
-    "--rust-hover": "#8774e1",
-    "--ai-bg": "color-mix(in srgb, #8774e1 16%, transparent)",
-    "--ai-border": "color-mix(in srgb, #8774e1 48%, transparent)",
-    "--ai-fg": "#a695e7",
-    "--on-rust": "#ffffff",
-  });
-});
-
-test("telegram light mode darkens low-contrast hint and accent tokens", () => {
-  const { variables, scheme } = themeVariables({
-    bg_color: "#ffffff",
-    secondary_bg_color: "#f4f4f5",
-    text_color: "#000000",
-    hint_color: "#999999",
-    link_color: "#2481cc",
-    button_color: "#3390ec",
-    accent_text_color: "#3390ec",
-    button_text_color: "#ffffff",
-  });
-  assert.equal(scheme, "light");
-  assert.notEqual(variables["--muted"], "#999999");
-  assert.notEqual(variables["--ai-fg"], "#3390ec");
-  assert.notEqual(variables["--rust"], "#3390ec");
+test("telegramScheme detects light or dark mode with safe fallback", () => {
+  assert.equal(telegramScheme({ bg_color: "#f1f1f4" }), "light");
+  assert.equal(telegramScheme({ bgColor: "#ffffff" }), "light");
+  assert.equal(telegramScheme({ bg_color: "#17212b" }), "dark");
+  assert.equal(telegramScheme({ bg_color: "#1a2016" }), "dark");
+  assert.equal(telegramScheme({}, true), "dark");
+  assert.equal(telegramScheme({}, false), "light");
+  assert.equal(telegramScheme({ bg_color: "not-a-color" }, false), "light");
 });

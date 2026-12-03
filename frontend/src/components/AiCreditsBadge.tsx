@@ -142,7 +142,9 @@ export function AiCreditsBadge() {
     return (
       <span
         aria-hidden="true"
-        className="skeleton inline-block h-8 w-[62px] rounded-control"
+        className={`skeleton inline-block w-[62px] ${
+          inTelegram ? "h-9 rounded-full" : "h-8 rounded-control"
+        }`}
       />
     );
   }
@@ -175,7 +177,9 @@ export function AiCreditsBadge() {
         aria-haspopup="dialog"
         aria-label={t.aiCreditsTitle}
         onClick={() => setOpen((prev) => !prev)}
-        className={`inline-flex h-8 min-w-[52px] items-center justify-center gap-1.5 rounded-control border px-2.5 text-xs font-medium tabular-nums transition-colors ${
+        className={`inline-flex min-w-[52px] items-center justify-center gap-1.5 border text-xs font-medium tabular-nums transition-colors ${
+          inTelegram ? "h-9 rounded-full px-3" : "h-8 rounded-control px-2.5"
+        } ${
           exhausted
             ? "border-line bg-raised text-muted hover:border-line-strong hover:text-ink"
             : "border-ai-border/70 bg-ai-bg text-ai-fg hover:brightness-110"
