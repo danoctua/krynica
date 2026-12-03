@@ -8,7 +8,7 @@ from fastapi.responses import JSONResponse
 from app.api.ai import REF_COOKIE, _set_vid_cookie, _visitor_id, client_ip, error
 from app.models import ReferralCode
 from app.schemas import InvoiceRequest, InvoiceResponse, ProfileResponse
-from app.services import credits, payments
+from app.services import credits, inline, payments
 from app.services.payments import STAR_PACKS, PaymentError
 from app.services.telegram import telegram_user_from_request
 from app.services.visitors import issue_visitor_cookie
@@ -107,6 +107,13 @@ async def telegram_webhook(request: Request):
         async with request.app.state.sessions() as session:
             await payments.handle_pre_checkout(
                 session, request.app.state.telegram_bot, settings, pre_checkout
+            )
+        return JSONResponse({"ok": True})
+
+    if isinstance(inline_query := update.get("inline_query"), dict):
+        async with request.app.state.sessions() as session:
+            await inline.handle_inline_query(
+                session, request.app.state.telegram_bot, settings, inline_query
             )
         return JSONResponse({"ok": True})
 

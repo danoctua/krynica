@@ -72,6 +72,15 @@ class TelegramBotClient(Protocol):
         telegram_payment_charge_id: str,
     ) -> None: ...
 
+    async def answer_inline_query(
+        self,
+        bot_token: str,
+        inline_query_id: str,
+        *,
+        results: list[dict],
+        cache_time: int = 300,
+    ) -> None: ...
+
 
 class HttpTelegramBotClient:
     def __init__(self, timeout: float = 8.0):
@@ -138,6 +147,25 @@ class HttpTelegramBotClient:
             {
                 "user_id": user_id,
                 "telegram_payment_charge_id": telegram_payment_charge_id,
+            },
+        )
+
+    async def answer_inline_query(
+        self,
+        bot_token: str,
+        inline_query_id: str,
+        *,
+        results: list[dict],
+        cache_time: int = 300,
+    ) -> None:
+        await self._post(
+            bot_token,
+            "answerInlineQuery",
+            {
+                "inline_query_id": inline_query_id,
+                "results": results,
+                "cache_time": cache_time,
+                "is_personal": False,
             },
         )
 

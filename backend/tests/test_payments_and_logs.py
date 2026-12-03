@@ -10,6 +10,7 @@ class StubTelegramBot:
         self.invoice_url = invoice_url
         self.invoices: list[dict] = []
         self.pre_checkouts: list[dict] = []
+        self.inline_answers: list[dict] = []
 
     async def create_invoice_link(
         self,
@@ -55,6 +56,23 @@ class StubTelegramBot:
         telegram_payment_charge_id: str,
     ) -> None:
         return None
+
+    async def answer_inline_query(
+        self,
+        bot_token: str,
+        inline_query_id: str,
+        *,
+        results: list[dict],
+        cache_time: int = 300,
+    ) -> None:
+        self.inline_answers.append(
+            {
+                "bot_token": bot_token,
+                "inline_query_id": inline_query_id,
+                "results": results,
+                "cache_time": cache_time,
+            }
+        )
 
 
 async def test_two_bucket_spending_and_credit_events(make_client, db):

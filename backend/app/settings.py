@@ -41,8 +41,18 @@ class Settings(DatabaseSettings):
     telegram_bot_token: str = ""
     telegram_bot_username: str = ""
     telegram_webhook_secret: str = ""
+    public_site_url: str = ""
     stars_per_credit: int = 3
     admin_telegram_ids: str = ""
+
+    @property
+    def site_url(self) -> str:
+        if self.public_site_url.strip():
+            return self.public_site_url.strip().rstrip("/")
+        for origin in self.origins:
+            if origin.startswith("https://"):
+                return origin
+        return self.origins[0] if self.origins else "https://krynica.essentis.xyz"
 
     @property
     def admin_tg_ids(self) -> set[int]:
