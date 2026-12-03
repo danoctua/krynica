@@ -80,13 +80,25 @@ export function WordCard({
             <div className="flex flex-col gap-2">
               {line && <p className="text-sm leading-normal text-muted md:text-base">{line}</p>}
               {result.definition && (
-                <p
-                  data-testid="definition"
-                  className="text-sm leading-relaxed text-ink/90 md:text-base"
-                >
-                  {result.definition.text}{" "}
-                  <span className="text-muted">— {result.definition.source}</span>
-                </p>
+                <div className="flex flex-col gap-1.5">
+                  <p
+                    data-testid="definition"
+                    className="text-sm leading-relaxed text-ink/90 md:text-base"
+                  >
+                    {result.definition.text}{" "}
+                    <span className="text-muted">— {result.definition.source}</span>
+                  </p>
+                  {result.definition.examples && result.definition.examples.length > 0 && (
+                    <ul
+                      data-testid="definition-examples"
+                      className="flex flex-col gap-0.5 pl-3 text-sm italic leading-relaxed text-muted border-l border-line"
+                    >
+                      {result.definition.examples.slice(0, 2).map((example) => (
+                        <li key={example}>{example}</li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               )}
               {result.note && t.notes[result.note] && (
                 <p className="text-sm leading-normal text-muted">{t.notes[result.note]}</p>

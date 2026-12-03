@@ -41,7 +41,7 @@ export interface BeResult {
   classical: StandardStatus;
   bridge: Bridge | null;
   gloss: { ru: string; source: string } | null;
-  definition?: { text: string; source: string } | null;
+  definition?: { text: string; source: string; examples?: string[] } | null;
   note: string | null;
   forms: { form: string; standard: "official" | "classical" | "nonstandard" }[];
 }
@@ -95,6 +95,8 @@ export interface AiResponse {
   model: string;
   likely_origin: Origin;
   summary: string;
+  etymology?: string | null;
+  examples?: string[];
   confidence: Confidence;
   alternatives_official: Alternative[];
   alternatives_classical: Alternative[];

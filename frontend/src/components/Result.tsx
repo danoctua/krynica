@@ -33,6 +33,7 @@ export function Result({
       {aiOpen && (
         <AiPanel
           word={data.key}
+          mode={mode}
           expectCached={cached}
           onClose={() => setAiOpen(false)}
         />

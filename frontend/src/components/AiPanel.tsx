@@ -5,11 +5,13 @@ import { motion, useReducedMotion } from "motion/react";
 import { useEffect, useState } from "react";
 
 import { aiAnalyze, ApiError, getCredits } from "@/lib/api";
+import { wordPath } from "@/lib/normalize";
+import { shareUrl } from "@/lib/site";
 import { t } from "@/lib/strings";
-import type { AiResponse, Alternative, Credits, Standard } from "@/lib/types";
+import type { AiResponse, Alternative, Credits, Mode, Standard } from "@/lib/types";
 
 import { OutOfCreditsPopover } from "./AiCreditsBadge";
-import { CloseIcon, SparkleIcon } from "./icons";
+import { CloseIcon, CopyIcon, SparkleIcon } from "./icons";
 import { card, EASE, item } from "./motion";
 import { WordLink } from "./WordLink";
 
@@ -107,18 +109,43 @@ function errorMessage(error: Error): string {
   return t.aiFailed;
 }
 
+function formatAiCopy(word: string, mode: Mode, answer: AiResponse): string {
+  const lines = [
+    word,
+    "",
+    `${t.aiOrigin}: ${t.origin[answer.likely_origin]}`,
+    answer.summary,
+  ];
+  if (answer.etymology) {
+    lines.push("", `${t.aiEtymology}: ${answer.etymology}`);
+  }
+  if (answer.examples && answer.examples.length > 0) {
+    lines.push("", `${t.aiExamples}:`, ...answer.examples.map((ex) => `• ${ex}`));
+  }
+  lines.push("", shareUrl(wordPath(word, mode)));
+  return lines.join("\n");
+}
+
 export function AiPanel({
   word,
+  mode = "official",
   expectCached,
   onClose,
 }: {
   word: string;
+  mode?: Mode;
   /** The check already reported a stored answer, so it should arrive without a loader. */
   expectCached: boolean;
   onClose: () => void;
 }) {
   const reduced = useReducedMotion();
   const client = useQueryClient();
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = setTimeout(() => setCopied(false), 2500);
+    return () => clearTimeout(timer);
+  }, [copied]);
   const query = useQuery({
     queryKey: ["ai", word],
     queryFn: async ({ signal }) => {
@@ -163,14 +190,35 @@ export function AiPanel({
             </motion.span>
             {t.aiTitle}
           </h2>
-          <button
-            type="button"
-            aria-label={t.aiClose}
-            onClick={onClose}
-            className="-mr-3 flex size-11 items-center justify-center rounded-control text-muted hover:text-ink"
-          >
-            <CloseIcon />
-          </button>
+          <div className="-mr-2 flex items-center gap-1">
+            {!pending && query.data && (
+              <button
+                type="button"
+                data-testid="ai-copy"
+                onClick={async () => {
+                  const text = formatAiCopy(word, mode, query.data);
+                  try {
+                    await navigator.clipboard.writeText(text);
+                    setCopied(true);
+                  } catch {
+                    window.prompt(t.aiCopy, text);
+                  }
+                }}
+                className="inline-flex h-8 items-center gap-1.5 rounded-control px-2.5 text-xs font-medium text-muted transition-colors hover:bg-raised hover:text-ink"
+              >
+                <CopyIcon size={14} />
+                <span aria-live="polite">{copied ? t.aiCopied : t.aiCopy}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label={t.aiClose}
+              onClick={onClose}
+              className="flex size-11 items-center justify-center rounded-control text-muted hover:text-ink"
+            >
+              <CloseIcon />
+            </button>
+          </div>
         </div>
 
         {showLoader && (
@@ -229,6 +277,32 @@ function Answer({ answer }: { answer: AiResponse }) {
       <motion.p variants={item} className="text-base leading-[1.55]">
         {answer.summary}
       </motion.p>
+      {answer.etymology && (
+        <motion.div
+          variants={item}
+          data-testid="ai-etymology"
+          className="flex flex-col gap-1 border-t border-line pt-3 text-sm leading-relaxed"
+        >
+          <span className="font-medium text-muted">{t.aiEtymology}</span>
+          <p className="text-ink/90">{answer.etymology}</p>
+        </motion.div>
+      )}
+      {answer.examples && answer.examples.length > 0 && (
+        <motion.div
+          variants={item}
+          data-testid="ai-examples"
+          className="flex flex-col gap-1.5 border-t border-line pt-3 text-sm leading-relaxed"
+        >
+          <span className="font-medium text-muted">{t.aiExamples}</span>
+          <ul className="flex flex-col gap-1 text-ink/90">
+            {answer.examples.map((example) => (
+              <li key={example} className="border-l border-line-strong pl-2.5 italic">
+                {example}
+              </li>
+            ))}
+          </ul>
+        </motion.div>
+      )}
       {hasAlternatives && (
         <motion.dl
           variants={item}
