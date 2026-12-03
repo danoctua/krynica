@@ -42,6 +42,7 @@ class Gloss(BaseModel):
 class Definition(BaseModel):
     text: str
     source: str
+    examples: list[str] = []
 
 
 class FormItem(BaseModel):
@@ -331,6 +332,8 @@ class AiResponse(BaseModel):
     model: str
     likely_origin: Origin
     summary: str
+    etymology: str | None = None
+    examples: list[str] = []
     confidence: Confidence
     alternatives_official: list[Alternative]
     alternatives_classical: list[Alternative]

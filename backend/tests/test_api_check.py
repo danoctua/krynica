@@ -199,6 +199,7 @@ async def test_definition_and_source_urls(client):
     first = body["be"][0]
     assert first["definition"]["source"] == "ТСБЛМ-2022"
     assert "Двухколавая" in first["definition"]["text"]
+    assert first["definition"]["examples"] == ["Ехаць на ровары."]
     urls = {src["id"]: src["url"] for src in first["official"]["sources"]}
     assert all(urls.values())
     assert "verbum.by/tsbm?q=" in urls["tsbm1984"]

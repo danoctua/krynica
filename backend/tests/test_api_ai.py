@@ -396,3 +396,34 @@ async def test_household_ip_ceiling_and_refund(make_client, db):
         "SELECT subject, used FROM ai_credits WHERE subject LIKE 'ipcap:%' ORDER BY used DESC"
     )
     assert [r["used"] for r in ip_rows] == [2, 1]
+
+
+async def test_ai_carries_etymology_and_filters_unverified_examples(make_client):
+    stub = StubClient(
+        json.dumps(
+            {
+                "evidence_check": "official=yes, classical=yes, tsblm2022 + esbm present",
+                "likely_origin": "belarusian",
+                "summary": "Беларускае слова са слоўніка.",
+                "alternatives_official": [],
+                "alternatives_classical": [],
+                "confidence": "high",
+                "etymology": "Запазычана праз польскую мову ад назвы англійскай фірмы Rover.",
+                "examples": [
+                    "Ехаць на  ровары.",  # matches verified example ignoring extra whitespace
+                    "Выдуманы прыклад з галавы.",  # must be stripped deterministically
+                ],
+            },
+            ensure_ascii=False,
+        )
+    )
+    client = make_client(stub)
+    res = await ask(client, "ровар")
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["etymology"].startswith("Запазычана праз польскую")
+    assert body["examples"] == ["Ехаць на ровары."]
+
+    (prompt,) = stub.prompts
+    assert "etymology_esbm=" in prompt
+    assert 'examples=["Ехаць на ровары."]' in prompt

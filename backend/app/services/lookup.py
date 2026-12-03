@@ -47,6 +47,7 @@ _source_cache: dict[str, Registry] = {}
 VERBUM_ARTICLE_SLUGS = {
     "tsblm2022": "tsblm2022",
     "rbs10": "rbs10",
+    "esbm": "esbm",
 }
 VERBUM_SEARCH_SLUGS = {
     "tsblm1996": "tsblm",
@@ -262,7 +263,12 @@ async def be_results(session: AsyncSession, key: str, registry: Registry) -> lis
         entries = [entry for r in rows for entry in r.sources_json]
         refs: dict[str, dict[str, SourceRef]] = {"official": {}, "classical": {}}
         for entry in sorted(entries, key=lambda e: registry.get(e["source"], (999,))[0]):
-            if "gloss" in entry or "definition" in entry or entry["source"] not in registry:
+            if (
+                "gloss" in entry
+                or "definition" in entry
+                or "etymology" in entry
+                or entry["source"] not in registry
+            ):
                 continue
             _, short, category, title = registry[entry["source"]]
             if category in refs:
@@ -303,6 +309,7 @@ async def be_results(session: AsyncSession, key: str, registry: Registry) -> lis
                 definition=Definition(
                     text=defn["definition"],
                     source=registry.get(defn["source"], (0, "ТСБЛМ-2022"))[1],
+                    examples=list(defn.get("examples") or [])[:2],
                 )
                 if defn
                 else None,
@@ -579,6 +586,25 @@ async def verify_word(
             if await session.scalar(query.limit(1)) is not None:
                 return key, True
     return key, False
+
+
+async def verified_slouniki_context(
+    session: AsyncSession, key: str
+) -> tuple[str | None, list[str]]:
+    """Return (first ЭСБМ etymology, deduped ТСБЛМ-2022 usage examples[:5]) for `key`."""
+    matches, _ = await find_lemmas(session, key)
+    etymology: str | None = None
+    examples: list[str] = []
+    for lemma_row, _ in matches:
+        for entry in lemma_row.sources_json:
+            if etymology is None and isinstance(etym := entry.get("etymology"), str) and etym:
+                etymology = etym
+            for ex in entry.get("examples") or []:
+                if isinstance(ex, str) and ex and ex not in examples:
+                    examples.append(ex)
+                    if len(examples) >= 5:
+                        break
+    return etymology, examples
 
 
 async def check(
