@@ -7,6 +7,7 @@ from etl.parsers import (
     verbum_esbm,
     verbum_rbs10,
     verbum_tsblm,
+    verbum_tsbm,
 )
 from etl.rows import Dataset
 
@@ -204,3 +205,39 @@ def test_tsblm_parser_multiple_senses_before_phraseology():
             ["Род заняткаў.", "У школе пачаліся заняткі."],
         )
     ]
+
+
+def test_tsbm_parser_and_fallback_priority():
+    sample = [
+        '<p class="ms-0"><strong class="hw" id="pysa">пы́са</strong>, <v-abbr>ж.</v-abbr></p>',
+        '<p class="ms-2"><strong>1.</strong> Ніжняя частка галавы. '
+        '<v-ex>Карова працягвае пысу.</v-ex> <i><span style="color: midnightblue">'
+        '<v-abbr>Асіпенка</v-abbr></span></i><i>.</i></p>',
+        '<p class="ms-2">•••</p>',
+        '<p class="ms-2"><v-ex>Фразеалагізм</v-ex> — тлумачэнне.</p>',
+        '<p class="ms-0"><strong class="hw">а</strong> <strong><sup>1</sup></strong></p>',
+        '<p class="ms-2">Першая літара алфавіта.</p>',
+        "<hr/>",
+    ]
+    assert list(verbum_tsbm.parse_full_entries(sample)) == [
+        (
+            "пыса",
+            ["Ніжняя частка галавы."],
+            ["Карова працягвае пысу. — Асіпенка."],
+        ),
+        ("а", ["Першая літара алфавіта."], []),
+    ]
+
+    xml = """<Paradigm pdgId="1" lemma="пы́са" tag="N" regulation="official">
+      <Variant id="a" lemma="пы́са" pravapis="A2008"><Form tag="NS">пы́са</Form></Variant>
+    </Paradigm>"""
+    data = Dataset()
+    list(data.add_paradigm(grammardb.parse_paradigm(etree.fromstring(xml))))
+    row = data.be["пыса"][0]
+    # TSBLM-2022 takes priority if already present; TSBM-1984 only fills missing definitions.
+    data.add_definitions([("пыса", ["З ТСБЛМ."], [])], source="tsblm2022")
+    data.add_definitions([("пыса", ["З ТСБМ."], ["Прыклад."])], source="tsbm1984")
+    assert row.definition == "З ТСБЛМ." and row.definition_source == "tsblm2022"
+    row.definition = None
+    data.add_definitions([("пыса", ["З ТСБМ."], ["Прыклад."])], source="tsbm1984")
+    assert row.definition == "З ТСБМ." and row.definition_source == "tsbm1984"

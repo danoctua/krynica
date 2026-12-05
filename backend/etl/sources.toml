@@ -35,3 +35,8 @@ sha256 = "ca7867ca8d8930bd61617e149ccfdf681676d7567d4ba319672eb3b58008a29d"
 url = "https://raw.githubusercontent.com/verbumby/slouniki/d4c958001756e6059f822ea992a7a1e1745f3931/esbm/esbm.html"
 path = "verbum/esbm.html"
 sha256 = "547e5eee6c2e7fe5edd9ffc74aac7092ab66afae65b3b30ef8ce2d8cdf4a61eb"
+
+[files.tsbm1984]
+url = "https://raw.githubusercontent.com/verbumby/slouniki/d4c958001756e6059f822ea992a7a1e1745f3931/tsbm/tsbm.html"
+path = "verbum/tsbm.html"
+sha256 = "016c89ddb3350f31dc5a0788fd3a43f5fb2a76e0832b8815d06da45ce0459b1b"

@@ -95,6 +95,7 @@ def paths(cache: Path = CACHE_DIR) -> dict[str, Path]:
         "brs": cache / files["brs"]["path"],
         "tsblm2022": cache / files["tsblm2022"]["path"],
         "esbm": cache / files["esbm"]["path"],
+        "tsbm1984": cache / files["tsbm1984"]["path"],
     }
 
 

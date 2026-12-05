@@ -32,6 +32,7 @@ class LemmaRow:
     unmarked: bool = False
     gloss: str | None = None
     definition: str | None = None
+    definition_source: str = "tsblm2022"
     senses: list[str] = field(default_factory=list)
     examples: list[str] = field(default_factory=list)
     etymology: str | None = None
@@ -48,7 +49,7 @@ class LemmaRow:
         if self.gloss:
             entries.append({"source": "brs", "gloss": self.gloss})
         if self.definition:
-            defn_entry: dict = {"source": "tsblm2022", "definition": self.definition}
+            defn_entry: dict = {"source": self.definition_source, "definition": self.definition}
             if len(self.senses) > 1:
                 defn_entry["senses"] = self.senses
             if self.examples:
@@ -234,6 +235,8 @@ class Dataset:
         entries: Iterable[
             tuple[str, str] | tuple[str, str, list[str]] | tuple[str, list[str], list[str]]
         ],
+        *,
+        source: str = "tsblm2022",
     ) -> None:
         seen: set[str] = set()
         for item in entries:
@@ -247,10 +250,12 @@ class Dataset:
                 continue
             seen.add(key)
             row = self.best_row(key)
-            if row and (row.in_official or row.official_legacy):
+            if row and (row.in_official or row.official_legacy) and row.definition is None:
                 row.definition = senses[0]
+                row.definition_source = source
                 row.senses = senses[:5]
                 row.examples = list(examples)[:5]
+                self.stats[f"definitions_{source}"] += 1
                 self.stats["definitions"] += 1
 
     def add_etymologies(self, entries: Iterable[tuple[str, str]]) -> None:

@@ -26,6 +26,7 @@ from etl.parsers import (
     verbum_esbm,
     verbum_rbs10,
     verbum_tsblm,
+    verbum_tsbm,
 )
 from etl.rows import Dataset
 
@@ -189,7 +190,12 @@ async def load(
             mark = timed(f"glosses ({data.stats['glosses']})", mark)
             if (tsblm := inputs.get("tsblm2022")) and tsblm.exists():
                 data.add_definitions(verbum_tsblm.parse_file_full_entries(tsblm))
-                mark = timed(f"definitions ({data.stats['definitions']})", mark)
+                mark = timed(f"definitions tsblm2022 ({data.stats['definitions_tsblm2022']})", mark)
+            if (tsbm := inputs.get("tsbm1984")) and tsbm.exists():
+                data.add_definitions(
+                    verbum_tsbm.parse_file_full_entries(tsbm), source="tsbm1984"
+                )
+                mark = timed(f"definitions tsbm1984 ({data.stats['definitions_tsbm1984']})", mark)
             if (esbm := inputs.get("esbm")) and esbm.exists():
                 data.add_etymologies(verbum_esbm.parse_file(esbm))
                 mark = timed(f"etymologies ({data.stats['etymologies']})", mark)
