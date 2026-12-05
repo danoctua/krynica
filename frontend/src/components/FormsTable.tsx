@@ -23,10 +23,10 @@ const CASES: readonly HintRow[] = [
 ];
 
 const ADJ_GENDERS: readonly [string, string][] = [
-  ["M", "М"],
-  ["F", "Ж"],
-  ["N", "Н"],
-  ["P", "Мн"],
+  ["M", "Мужчынскі"],
+  ["F", "Жаночы"],
+  ["N", "Ніякі"],
+  ["P", "Множны"],
 ];
 
 const VERB_PERSONS: readonly HintRow[] = [
@@ -36,10 +36,10 @@ const VERB_PERSONS: readonly HintRow[] = [
 ];
 
 const VERB_PAST: readonly [string, string][] = [
-  ["PMS", "м"],
-  ["PFS", "ж"],
-  ["PNS", "н"],
-  ["PXP", "мн"],
+  ["PMS", "мужч."],
+  ["PFS", "жан."],
+  ["PNS", "ніяк."],
+  ["PXP", "мн."],
 ];
 
 function formatForm(entry: FormEntry): string {
@@ -239,8 +239,8 @@ function NounTable({ index, matchedForm }: { index: TagIndex; matchedForm: strin
       <thead>
         <tr className="border-b border-line text-xs font-medium text-muted">
           <th className="w-8 py-1.5 pr-2 font-medium" aria-label="Склон" />
-          {hasSingular && <th className="py-1.5 pr-3 font-medium">Адз.</th>}
-          {hasPlural && <th className="py-1.5 font-medium">Мн.</th>}
+          {hasSingular && <th className="py-1.5 pr-3 font-medium">Адз. лік</th>}
+          {hasPlural && <th className="py-1.5 font-medium">Мн. лік</th>}
         </tr>
       </thead>
       <tbody className="font-serif text-base leading-snug md:text-[17px]">
@@ -301,8 +301,8 @@ function VerbTable({ index, matchedForm }: { index: TagIndex; matchedForm: strin
             <thead>
               <tr className="border-b border-line text-xs font-medium text-muted">
                 <th className="w-10 py-1 pr-2 font-medium" aria-label="Асоба" />
-                <th className="py-1 pr-3 font-medium">Адз.</th>
-                <th className="py-1 font-medium">Мн.</th>
+                <th className="py-1 pr-3 font-medium">Адз. лік</th>
+                <th className="py-1 font-medium">Мн. лік</th>
               </tr>
             </thead>
             <tbody className="font-serif text-base leading-snug md:text-[17px]">
@@ -336,7 +336,7 @@ function VerbTable({ index, matchedForm }: { index: TagIndex; matchedForm: strin
           <dl className="grid grid-cols-2 gap-x-4 gap-y-1 font-serif text-base md:text-[17px]">
             {VERB_PAST.filter(([tag]) => index.has(tag)).map(([tag, label]) => (
               <div key={tag} className="flex items-baseline gap-2">
-                <dt className="w-6 shrink-0 font-sans text-xs font-medium text-muted">{label}</dt>
+                <dt className="w-11 shrink-0 font-sans text-xs font-medium text-muted">{label}</dt>
                 <dd>
                   <FormCell entries={index.get(tag)} matchedForm={matchedForm} />
                 </dd>
@@ -412,7 +412,7 @@ function AdjTable({ index, matchedForm }: { index: TagIndex; matchedForm: string
 
   return (
     <div className="flex flex-col gap-2">
-      <div role="tablist" aria-label="Род або лік" className="inline-flex w-fit rounded-control border border-line bg-paper p-0.5 text-xs">
+      <div role="tablist" aria-label="Род або лік" className="flex w-fit max-w-full flex-wrap gap-0.5 rounded-control border border-line bg-paper p-0.5 text-xs">
         {ADJ_GENDERS.filter(([g]) => available.includes(g)).map(([g, label]) => {
           const selected = g === active;
           return (
@@ -422,7 +422,7 @@ function AdjTable({ index, matchedForm }: { index: TagIndex; matchedForm: string
               role="tab"
               aria-selected={selected}
               onClick={() => setGender(g)}
-              className={`h-7 rounded-[4px] px-2.5 font-medium transition-colors ${
+              className={`h-8 rounded-[4px] px-2.5 font-medium transition-colors ${
                 selected ? "bg-raised text-ink shadow-xs" : "text-muted hover:text-ink"
               }`}
             >
