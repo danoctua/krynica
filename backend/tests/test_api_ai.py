@@ -483,3 +483,132 @@ def test_grounding_emits_multiple_senses_and_matched_form_tags():
     prompt = grounding("заняткі", be, None, [])
     assert "matched as form 'заняткі' (tags=NP,AP) of занятак" in prompt
     assert 'defs=["Тое, чым хто-н. заняты; справа.", "мн. Вучэбныя гадзіны."]' in prompt
+
+
+def test_grounding_omits_russian_gloss():
+    from app.schemas import BeResult, Gloss, StandardStatus
+    from app.services.ai import grounding
+
+    be = [
+        BeResult(
+            lemma="пы́ска",
+            key="пыска",
+            pos="noun",
+            matched_form=None,
+            official=StandardStatus(status="yes", sources=[], form_found=True),
+            classical=StandardStatus(status="no", sources=[], form_found=True),
+            bridge=None,
+            gloss=Gloss(ru="мордочка", source="БРС"),
+            definition=None,
+            note=None,
+            forms=[],
+        )
+    ]
+    prompt = grounding("пыска", be, None, [])
+    assert "ru_gloss=" not in prompt
+    assert "мордочка" not in prompt
+    assert "; pos=noun" in prompt
+
+    with_base = grounding("пыска", be, None, [], related_base="пыса (def=Пярэдняя частка галавы)")
+    assert "possible_base=пыса (def=Пярэдняя частка галавы)" in with_base
+
+
+async def test_ai_attaches_related_base_definition_when_missing_def(make_client, db):
+    await db.execute(
+        "INSERT INTO lemmas (lemma_display, lemma_normalized, lang, pos, in_official, "
+        "official_legacy, in_classical, sources_json) "
+        "VALUES ('рова́рык', 'роварык', 'be', 'noun', true, false, false, "
+        "'[{\"source\": \"sbm2012\"}]'::jsonb)"
+    )
+    stub = StubClient(
+        json.dumps(
+            {
+                "evidence_check": "official=yes",
+                "likely_origin": "belarusian",
+                "summary": "Снег, ровар.",
+                "alternatives_official": [],
+                "alternatives_classical": [],
+                "confidence": "high",
+            },
+            ensure_ascii=False,
+        )
+    )
+    res = await ask(make_client(stub), "роварык")
+    assert res.status_code == 200, res.text
+    (prompt,) = stub.prompts
+    assert "pos=noun" in prompt
+    assert "possible_base=ровар (def=" in prompt
+
+
+async def test_ai_retries_on_leaked_tokens_and_skips_when_clean(make_client):
+    leaked = json.dumps(
+        {
+            "evidence_check": "official=yes",
+            "likely_origin": "belarusian",
+            "summary": "Слова зафіксавана са статусам `yes`.",
+            "alternatives_official": [],
+            "alternatives_classical": [],
+            "confidence": "high",
+        },
+        ensure_ascii=False,
+    )
+    cleaned = json.dumps(
+        {
+            "evidence_check": "official=yes",
+            "likely_origin": "belarusian",
+            "summary": "Слова зафіксавана ў афіцыйным правапісе.",
+            "alternatives_official": [],
+            "alternatives_classical": [],
+            "confidence": "high",
+        },
+        ensure_ascii=False,
+    )
+    stub = StubClient(leaked, cleaned)
+    client = make_client(stub)
+    res = await ask(client, "ровар")
+    assert res.status_code == 200, res.text
+    assert res.json()["summary"] == "Слова зафіксавана ў афіцыйным правапісе."
+    assert len(stub.prompts) == 2
+    assert "`yes`" in stub.prompts[1]
+
+    # Clean summary makes only 1 model call.
+    clean_stub = StubClient(cleaned)
+    assert (await ask(make_client(clean_stub), "снег")).status_code == 200
+    assert len(clean_stub.prompts) == 1
+
+
+async def test_ai_retries_on_unknown_summary_words(make_client, db):
+    bad = json.dumps(
+        {
+            "evidence_check": "official=yes",
+            "likely_origin": "belarusian",
+            "summary": "Азначае марду і праўзгорнай.",
+            "alternatives_official": [],
+            "alternatives_classical": [],
+            "confidence": "high",
+        },
+        ensure_ascii=False,
+    )
+    good = json.dumps(
+        {
+            "evidence_check": "official=yes",
+            "likely_origin": "belarusian",
+            "summary": "Снег, ровар.",
+            "alternatives_official": [],
+            "alternatives_classical": [],
+            "confidence": "high",
+        },
+        ensure_ascii=False,
+    )
+    orig_version = await db.fetchval("SELECT value FROM dataset_meta WHERE key = 'version'")
+    await db.execute("UPDATE dataset_meta SET value = '20261205-full' WHERE key = 'version'")
+    try:
+        stub = StubClient(bad, good)
+        res = await ask(make_client(stub), "ровар")
+        assert res.status_code == 200, res.text
+        assert res.json()["summary"] == "Снег, ровар."
+        assert len(stub.prompts) == 2
+        assert "марду" in stub.prompts[1]
+        assert "праўзгорнай" in stub.prompts[1]
+    finally:
+        await db.execute("UPDATE dataset_meta SET value = $1 WHERE key = 'version'", orig_version)
