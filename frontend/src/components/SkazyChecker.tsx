@@ -48,9 +48,9 @@ const CATEGORY_LABEL: Record<EditCategory, string> = {
 function scanTokenClasses(status: TextStatus, selected: boolean): string {
   const ring = selected ? "ring-2 ring-rust" : "";
   if (status === "russian" || status === "unknown") {
-    return `rounded-[3px] bg-no-bg px-1 text-no-fg underline decoration-no-border decoration-2 underline-offset-4 hover:brightness-110 ${ring}`;
+    return `inline break-words [overflow-wrap:anywhere] rounded-[3px] bg-no-bg px-1 text-left text-no-fg underline decoration-no-border decoration-2 underline-offset-4 hover:brightness-110 ${ring}`;
   }
-  return `rounded-[3px] bg-ai-bg px-1 text-ai-fg underline decoration-ai-border decoration-2 underline-offset-4 hover:brightness-110 ${ring}`;
+  return `inline break-words [overflow-wrap:anywhere] rounded-[3px] bg-ai-bg px-1 text-left text-ai-fg underline decoration-ai-border decoration-2 underline-offset-4 hover:brightness-110 ${ring}`;
 }
 
 function errorText(err: Error): string {
@@ -125,11 +125,13 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
       if (e.key === "Escape") closePopup();
     };
     const onPointerDown = (e: PointerEvent) => {
-      const target = e.target as Node;
+      const target = e.target as Node | null;
+      if (!target) return;
       if (desktopPopupRef.current?.contains(target) || mobilePopupRef.current?.contains(target)) {
         return;
       }
-      if ((e.target as HTMLElement | null)?.closest?.("[data-skazy-token='true']")) {
+      const element = target instanceof Element ? target : target.parentElement;
+      if (element?.closest("[data-skazy-token='true']")) {
         return;
       }
       closePopup();
@@ -229,7 +231,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
   const popupBody = selectedSeg && selectedSegIndex !== null ? (
     <div className="flex flex-col gap-3 text-sm">
       <div className="flex items-start justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5 break-words [overflow-wrap:anywhere]">
           {selectedSeg.original && (
             <span className="font-medium text-no-fg line-through">{selectedSeg.original}</span>
           )}
@@ -301,8 +303,10 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
   ) : selectedToken && selectedTokenIndex !== null && selectedToken.status !== "ok" ? (
     <div className="flex flex-col gap-3 text-sm">
       <div className="flex items-start justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <strong className="font-serif text-lg text-ink">{selectedToken.text}</strong>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <strong className="break-words [overflow-wrap:anywhere] font-serif text-lg text-ink">
+            {selectedToken.text}
+          </strong>
           <span className="rounded bg-raised px-2 py-0.5 text-xs text-muted">
             {STATUS_LABEL[selectedToken.status]}
           </span>
@@ -376,7 +380,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
   ) : null;
 
   return (
-    <div className="flex flex-col gap-5 pt-2 md:gap-6 md:pt-8">
+    <div className="flex min-w-0 flex-col gap-5 pt-2 md:gap-6 md:pt-8">
       <div className="flex max-w-[640px] flex-col gap-3">
         <h1 className="font-display text-[38px] leading-[1.05] font-medium tracking-[-0.03em] md:text-[52px]">
           {t.skazyTitle}
@@ -387,7 +391,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
       {/* Single unified writing & interactive pop-up review surface */}
       <section
         ref={surfaceRef}
-        className="relative flex flex-col rounded-card border border-line bg-raised"
+        className="relative flex min-w-0 flex-col rounded-card border border-line bg-raised"
       >
         {/* Top bar */}
         <div
@@ -479,7 +483,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
         </div>
 
         {/* Body: textarea in edit mode, clickable tokens in review mode */}
-        <div className="px-4 py-4 md:px-6 md:py-5">
+        <div className="min-w-0 px-4 py-4 md:px-6 md:py-5">
           {!inReview && (
             <textarea
               value={text}
@@ -488,12 +492,12 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
               rows={6}
               placeholder={t.skazyPlaceholder}
               aria-label={t.skazyTitle}
-              className="min-h-[180px] w-full resize-y bg-transparent text-base leading-[1.7] text-ink outline-none placeholder:text-muted md:min-h-[220px] md:text-lg"
+              className="min-h-[180px] w-full resize-y bg-transparent text-base leading-[1.7] text-ink outline-none placeholder:text-muted break-words [overflow-wrap:anywhere] md:min-h-[220px] md:text-lg"
             />
           )}
 
           {aiResult && (
-            <div className="flex flex-col gap-3">
+            <div className="flex min-w-0 flex-col gap-3">
               {aiResult.edits_count === 0 ? (
                 <p className="text-sm text-yes-fg">{t.skazyNoEdits}</p>
               ) : (
@@ -501,7 +505,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                   Націсніце на падкрэсленую праўку, каб праглядзець або адмяніць яе.
                 </p>
               )}
-              <p className="whitespace-pre-wrap text-base leading-[1.85] text-ink md:text-lg">
+              <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-base leading-[1.85] text-ink md:text-lg">
                 {aiResult.segments.map((seg, idx) => {
                   if (seg.kind === "equal") {
                     return <span key={idx}>{seg.replacement}</span>;
@@ -521,7 +525,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                         setSelectedSegIndex(idx);
                         positionPopoverFor(e.currentTarget);
                       }}
-                      className={`inline rounded-[3px] px-1 text-left transition-colors ${
+                      className={`inline break-words [overflow-wrap:anywhere] rounded-[3px] px-1 text-left transition-colors ${
                         selected ? "ring-2 ring-rust" : ""
                       } ${
                         isRolledBack
@@ -538,13 +542,13 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
           )}
 
           {scanResult && !aiResult && (
-            <div className="flex flex-col gap-3">
+            <div className="flex min-w-0 flex-col gap-3">
               <p className="text-xs text-muted">
                 {scanResult.summary.flagged > 0
                   ? "Націсніце на выдзеленае слова, каб убачыць тлумачэнне і варыянты."
                   : "Словы правераны — заўваг няма."}
               </p>
-              <p className="whitespace-pre-wrap text-base leading-[1.85] text-ink md:text-lg">
+              <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-base leading-[1.85] text-ink md:text-lg">
                 {scanResult.tokens.map((tok, idx) => {
                   const applied = appliedScanFixes[idx];
                   if (applied) {
@@ -559,7 +563,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                           setSelectedTokenIndex(idx);
                           positionPopoverFor(e.currentTarget);
                         }}
-                        className={`inline rounded-[3px] border border-yes-border/60 bg-yes-bg px-1 font-medium text-yes-fg underline decoration-yes-border decoration-2 underline-offset-4 ${
+                        className={`inline break-words [overflow-wrap:anywhere] rounded-[3px] border border-yes-border/60 bg-yes-bg px-1 text-left font-medium text-yes-fg underline decoration-yes-border decoration-2 underline-offset-4 ${
                           selected ? "ring-2 ring-rust" : ""
                         }`}
                       >
@@ -670,7 +674,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
           ref={mobilePopupRef}
           role="dialog"
           aria-label="Дэталі праўкі"
-          className="fixed inset-x-3 bottom-4 z-40 rounded-card border border-line-strong bg-paper p-4 shadow-2xl md:hidden"
+          className="fixed inset-x-3 bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 max-h-[70dvh] overflow-y-auto rounded-card border border-line-strong bg-paper p-4 shadow-2xl md:hidden"
         >
           {popupBody}
         </div>
