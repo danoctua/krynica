@@ -29,11 +29,11 @@ test("typing a word form shows its lemma with both ticks", async ({ page }) => {
   await expect(page.getByTestId("sources")).toContainText("СБМ-2012");
   await expect(page.getByTestId("sources")).toContainText("Клясычны (2005)");
   await expect(page).toHaveURL(`/w/${encodeURIComponent("роварамі")}`);
-  await expect(page.getByTestId("forms")).toContainText("ровару");
+  await expect(page.getByTestId("forms")).toContainText(/ро́?вару/);
   if (!isMobile(page)) {
-    // Sources come above the forms.
+    // Forms come above the sources.
     const sources = (await page.getByTestId("sources").boundingBox())!;
-    expect((await page.getByTestId("forms").boundingBox())!.y).toBeGreaterThan(sources.y);
+    expect((await page.getByTestId("forms").boundingBox())!.y).toBeLessThan(sources.y);
   }
   await shoot(page, "02-rovarami");
 });

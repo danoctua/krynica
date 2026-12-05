@@ -41,9 +41,14 @@ export interface BeResult {
   classical: StandardStatus;
   bridge: Bridge | null;
   gloss: { ru: string; source: string } | null;
-  definition?: { text: string; source: string; examples?: string[] } | null;
+  definition?: { text: string; source: string; senses?: string[]; examples?: string[] } | null;
   note: string | null;
-  forms: { form: string; standard: "official" | "classical" | "nonstandard" }[];
+  forms: {
+    form: string;
+    display?: string | null;
+    tag?: string | null;
+    standard: "official" | "classical" | "nonstandard";
+  }[];
 }
 
 export interface RuResult {

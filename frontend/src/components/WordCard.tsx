@@ -7,12 +7,72 @@ import { t } from "@/lib/strings";
 import type { BeResult, Mode, Standard } from "@/lib/types";
 
 import { BridgeLink } from "./BridgeLink";
+import { FormsTable } from "./FormsTable";
 import { card, item } from "./motion";
 import { SourceList } from "./SourceList";
 import { StatusRow } from "./StatusRow";
 
-const MAX_FORMS = 14;
-const MOBILE_PREVIEW_FORMS = 5;
+const PREVIEW_SENSES = 2;
+
+function DefinitionBlock({
+  definition,
+}: {
+  definition: NonNullable<BeResult["definition"]>;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const senses =
+    definition.senses && definition.senses.length > 0 ? definition.senses : [definition.text];
+  const hasMore = senses.length > PREVIEW_SENSES;
+  const shown = expanded ? senses : senses.slice(0, PREVIEW_SENSES);
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      {senses.length > 1 ? (
+        <div className="flex flex-col gap-1 text-sm leading-relaxed text-ink/90 md:text-base">
+          <ol data-testid="definition" className="flex flex-col gap-1">
+            {shown.map((sense, idx) => (
+              <li key={sense} className="flex items-baseline gap-1.5">
+                <span className="shrink-0 text-xs font-medium text-muted">{idx + 1}.</span>
+                <span>
+                  {sense}
+                  {idx === shown.length - 1 && (
+                    <>
+                      {" "}
+                      <span className="text-muted">— {definition.source}</span>
+                    </>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ol>
+          {hasMore && (
+            <button
+              type="button"
+              onClick={() => setExpanded((prev) => !prev)}
+              className="w-fit text-xs font-medium text-rust hover:text-rust-hover"
+            >
+              {expanded ? "Згарнуць" : `+ яшчэ (${senses.length - PREVIEW_SENSES})`}
+            </button>
+          )}
+        </div>
+      ) : (
+        <p data-testid="definition" className="text-sm leading-relaxed text-ink/90 md:text-base">
+          {definition.text} <span className="text-muted">— {definition.source}</span>
+        </p>
+      )}
+      {definition.examples && definition.examples.length > 0 && (
+        <ul
+          data-testid="definition-examples"
+          className="flex flex-col gap-0.5 pl-3 text-sm italic leading-relaxed text-muted border-l border-line"
+        >
+          {definition.examples.slice(0, 2).map((example) => (
+            <li key={example}>{example}</li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
 
 function subline(result: BeResult): string {
   const parts: string[] = [];
@@ -26,33 +86,23 @@ function subline(result: BeResult): string {
   return parts.join(" ");
 }
 
-function shownForms(result: BeResult, mode: Mode): string[] {
-  const wanted: Standard =
-    mode !== "all" ? mode : result.official.status === "yes" ? "official" : "classical";
-  return result.forms
-    .filter((f) => f.standard === wanted && f.form !== result.key)
-    .map((f) => f.form.replaceAll("'", "ʼ"))
-    .slice(0, MAX_FORMS);
-}
-
 export function WordCard({
   result,
   mode,
   primary,
   actions,
+  lemmaTabs,
   onSwitchMode,
 }: {
   result: BeResult;
   mode: Mode;
   primary: boolean;
   actions?: React.ReactNode;
+  lemmaTabs?: { items: BeResult[]; activeIndex: number; onSelect: (index: number) => void };
   onSwitchMode?: (mode: Mode) => void;
 }) {
-  const [formsExpanded, setFormsExpanded] = useState(false);
   const Title = primary ? "h1" : "h2";
   const line = subline(result);
-  const forms = shownForms(result, mode);
-  const hasMoreMobile = forms.length > MOBILE_PREVIEW_FORMS;
   const standards: Standard[] = mode === "all" ? ["official", "classical"] : [mode];
   const missing = standards.filter(
     (standard) => result[standard].status === "yes" && !result[standard].form_found,
@@ -73,6 +123,45 @@ export function WordCard({
     >
       <div className="contents md:flex md:min-w-0 md:flex-col md:gap-6">
         <motion.div variants={item} className="order-1 flex flex-col gap-3 md:gap-4">
+          {lemmaTabs && lemmaTabs.items.length > 1 && (
+            <div
+              role="tablist"
+              aria-label="Словы"
+              data-testid="lemma-tabs"
+              className="flex flex-wrap gap-1.5"
+            >
+              {lemmaTabs.items.map((tab, idx) => {
+                const selected = idx === lemmaTabs.activeIndex;
+                const duplicate = lemmaTabs.items.some(
+                  (otherTab, otherIdx) =>
+                    otherIdx !== idx && otherTab.lemma.toLowerCase() === tab.lemma.toLowerCase(),
+                );
+                const hint =
+                  mode === "all" && tab.official.status === "no" && tab.classical.status === "yes"
+                    ? t.classicalShort
+                    : duplicate && tab.pos && t.pos[tab.pos]
+                      ? t.pos[tab.pos].toLowerCase()
+                      : null;
+                return (
+                  <button
+                    key={`${tab.lemma}-${tab.pos}-${tab.key}-${idx}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => lemmaTabs.onSelect(idx)}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-control border px-2.5 text-sm transition-colors ${
+                      selected
+                        ? "border-rust bg-rust/10 font-medium text-rust"
+                        : "border-line bg-paper/60 text-muted hover:text-ink"
+                    }`}
+                  >
+                    <span className="font-serif text-base leading-none">{tab.lemma}</span>
+                    {hint && <span className="text-xs opacity-80">({hint})</span>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <Title className="font-serif text-[48px] leading-none font-medium tracking-[-0.02em] break-words md:text-[88px] md:leading-[0.95] md:tracking-[-0.03em]">
             {result.lemma}
           </Title>
@@ -80,25 +169,10 @@ export function WordCard({
             <div className="flex flex-col gap-2">
               {line && <p className="text-sm leading-normal text-muted md:text-base">{line}</p>}
               {result.definition && (
-                <div className="flex flex-col gap-1.5">
-                  <p
-                    data-testid="definition"
-                    className="text-sm leading-relaxed text-ink/90 md:text-base"
-                  >
-                    {result.definition.text}{" "}
-                    <span className="text-muted">— {result.definition.source}</span>
-                  </p>
-                  {result.definition.examples && result.definition.examples.length > 0 && (
-                    <ul
-                      data-testid="definition-examples"
-                      className="flex flex-col gap-0.5 pl-3 text-sm italic leading-relaxed text-muted border-l border-line"
-                    >
-                      {result.definition.examples.slice(0, 2).map((example) => (
-                        <li key={example}>{example}</li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
+                <DefinitionBlock
+                  key={`${result.lemma}-${result.pos}-${result.key}`}
+                  definition={result.definition}
+                />
               )}
               {result.note && t.notes[result.note] && (
                 <p className="text-sm leading-normal text-muted">{t.notes[result.note]}</p>
@@ -138,34 +212,14 @@ export function WordCard({
         {actions}
       </div>
       <div className="contents md:flex md:min-w-0 md:flex-col md:gap-7">
-        <div className="order-5">
+        <FormsTable
+          key={`${result.lemma}-${result.pos}-${result.key}`}
+          result={result}
+          mode={mode}
+        />
+        <div className="order-6 border-t border-line pt-4 md:border-t-0 md:pt-0">
           <SourceList result={result} mode={mode} />
         </div>
-        {forms.length > 0 && (
-          <motion.section variants={item} className="order-6 flex flex-col gap-1.5 border-t border-line pt-4 md:border-t-0 md:pt-0">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-medium text-muted">
-                {t.forms} ({forms.length})
-              </h2>
-              {hasMoreMobile && (
-                <button
-                  type="button"
-                  onClick={() => setFormsExpanded((prev) => !prev)}
-                  className="inline-flex min-h-11 items-center text-xs font-medium text-rust hover:text-rust-hover md:hidden"
-                >
-                  {formsExpanded ? "Згарнуць" : `+ яшчэ (${forms.length - MOBILE_PREVIEW_FORMS})`}
-                </button>
-              )}
-            </div>
-            <p data-testid="forms" className="font-serif text-base leading-normal md:text-lg">
-              <span className="md:hidden">
-                {(formsExpanded ? forms : forms.slice(0, MOBILE_PREVIEW_FORMS)).join(", ")}
-                {!formsExpanded && hasMoreMobile ? "…" : ""}
-              </span>
-              <span className="hidden md:inline">{forms.join(", ")}</span>
-            </p>
-          </motion.section>
-        )}
       </div>
     </motion.article>
   );
