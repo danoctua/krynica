@@ -1,7 +1,7 @@
 "use client";
 
 import { motion } from "motion/react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { t } from "@/lib/strings";
 import type { BeResult, Mode, Standard } from "@/lib/types";
@@ -11,13 +11,15 @@ import { item } from "./motion";
 type FormEntry = BeResult["forms"][number];
 type TagIndex = Map<string, FormEntry[]>;
 
-const CASES: readonly [string, string][] = [
-  ["N", "Н"],
-  ["G", "Р"],
-  ["D", "Д"],
-  ["A", "В"],
-  ["I", "Т"],
-  ["L", "М"],
+type HintRow = readonly [string, string, string, string];
+
+const CASES: readonly HintRow[] = [
+  ["N", "Н", "Назоўны", "хто? што?"],
+  ["G", "Р", "Родны", "каго? чаго?"],
+  ["D", "Д", "Давальны", "каму? чаму?"],
+  ["A", "В", "Вінавальны", "каго? што?"],
+  ["I", "Т", "Творны", "кім? чым?"],
+  ["L", "М", "Месны", "аб кім? аб чым?"],
 ];
 
 const ADJ_GENDERS: readonly [string, string][] = [
@@ -27,10 +29,10 @@ const ADJ_GENDERS: readonly [string, string][] = [
   ["P", "Мн"],
 ];
 
-const VERB_PERSONS: readonly [string, string][] = [
-  ["1", "1-я"],
-  ["2", "2-я"],
-  ["3", "3-я"],
+const VERB_PERSONS: readonly HintRow[] = [
+  ["1", "1-я", "1-я асоба", "я / мы"],
+  ["2", "2-я", "2-я асоба", "ты / вы"],
+  ["3", "3-я", "3-я асоба", "ён, яна / яны"],
 ];
 
 const VERB_PAST: readonly [string, string][] = [
@@ -156,12 +158,78 @@ function FormCell({
   );
 }
 
+function useRowTooltip() {
+  const [activeCode, setActiveCode] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!activeCode) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      const el = target instanceof Element ? target : target?.parentElement;
+      if (el?.closest("[data-form-hint='true']")) return;
+      setActiveCode(null);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => document.removeEventListener("pointerdown", onPointerDown);
+  }, [activeCode]);
+
+  return [activeCode, setActiveCode] as const;
+}
+
+function RowHeaderTooltip({
+  label,
+  fullName,
+  question,
+  open,
+  widthClass = "w-8",
+  onToggle,
+  onClose,
+}: {
+  label: string;
+  fullName: string;
+  question: string;
+  open: boolean;
+  widthClass?: string;
+  onToggle: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <th scope="row" className={`${widthClass} py-1.5 pr-2 font-sans text-xs font-medium`}>
+      <span className="group relative inline-flex">
+        <button
+          type="button"
+          data-form-hint="true"
+          onClick={onToggle}
+          onBlur={onClose}
+          aria-expanded={open}
+          className={`underline decoration-dotted underline-offset-4 transition-colors ${
+            open ? "decoration-rust text-rust" : "decoration-line-strong text-muted hover:text-ink"
+          }`}
+        >
+          {label}
+        </button>
+        <span
+          role="tooltip"
+          className={`pointer-events-none absolute bottom-full left-0 z-20 mb-1.5 whitespace-nowrap rounded-control border border-line-strong bg-paper px-2.5 py-1 text-xs font-normal text-ink shadow-lg transition-opacity ${
+            open ? "opacity-100" : "opacity-0 group-hover:opacity-100 group-focus-within:opacity-100"
+          }`}
+        >
+          <strong className="font-medium">{fullName}</strong> —{" "}
+          <span className="text-muted">{question}</span>
+        </span>
+      </span>
+    </th>
+  );
+}
+
 function NounTable({ index, matchedForm }: { index: TagIndex; matchedForm: string | null }) {
+  const [activeHint, setActiveHint] = useRowTooltip();
+
   const rows = CASES.filter(
     ([code]) => index.has(`${code}S`) || index.has(`${code}P`),
   );
   if (index.has("VS") || index.has("VP")) {
-    rows.push(["V", "К"]);
+    rows.push(["V", "К", "Клічны", "зварот"]);
   }
   const hasPlural = rows.some(([code]) => index.has(`${code}P`));
   const hasSingular = rows.some(([code]) => index.has(`${code}S`));
@@ -176,11 +244,16 @@ function NounTable({ index, matchedForm }: { index: TagIndex; matchedForm: strin
         </tr>
       </thead>
       <tbody className="font-serif text-base leading-snug md:text-[17px]">
-        {rows.map(([code, label]) => (
+        {rows.map(([code, label, fullName, question]) => (
           <tr key={code} className="border-b border-line/60 last:border-b-0">
-            <th scope="row" className="w-8 py-1.5 pr-2 font-sans text-xs font-medium text-muted">
-              {label}
-            </th>
+            <RowHeaderTooltip
+              label={label}
+              fullName={fullName}
+              question={question}
+              open={activeHint === code}
+              onToggle={() => setActiveHint((prev) => (prev === code ? null : code))}
+              onClose={() => setActiveHint((prev) => (prev === code ? null : prev))}
+            />
             {hasSingular && (
               <td className="py-1.5 pr-3">
                 <FormCell entries={index.get(`${code}S`)} matchedForm={matchedForm} />
@@ -199,6 +272,8 @@ function NounTable({ index, matchedForm }: { index: TagIndex; matchedForm: strin
 }
 
 function VerbTable({ index, matchedForm }: { index: TagIndex; matchedForm: string | null }) {
+  const [activeHint, setActiveHint] = useRowTooltip();
+
   const inf = index.get("0");
   const hasPresent = VERB_PERSONS.some(([p]) => index.has(`R${p}S`) || index.has(`R${p}P`));
   const hasFuture = VERB_PERSONS.some(([p]) => index.has(`F${p}S`) || index.has(`F${p}P`));
@@ -231,14 +306,17 @@ function VerbTable({ index, matchedForm }: { index: TagIndex; matchedForm: strin
               </tr>
             </thead>
             <tbody className="font-serif text-base leading-snug md:text-[17px]">
-              {VERB_PERSONS.map(([person, label]) => (
+              {VERB_PERSONS.map(([person, label, fullName, question]) => (
                 <tr key={person} className="border-b border-line/60 last:border-b-0">
-                  <th
-                    scope="row"
-                    className="w-10 py-1.5 pr-2 font-sans text-xs font-medium text-muted"
-                  >
-                    {label}
-                  </th>
+                  <RowHeaderTooltip
+                    label={label}
+                    fullName={fullName}
+                    question={question}
+                    widthClass="w-10"
+                    open={activeHint === person}
+                    onToggle={() => setActiveHint((prev) => (prev === person ? null : person))}
+                    onClose={() => setActiveHint((prev) => (prev === person ? null : prev))}
+                  />
                   <td className="py-1.5 pr-3">
                     <FormCell entries={index.get(`${tensePrefix}${person}S`)} matchedForm={matchedForm} />
                   </td>
@@ -326,8 +404,11 @@ function AdjTable({ index, matchedForm }: { index: TagIndex; matchedForm: string
     return CASES.some(([c]) => index.has(`${g}${c}${suffix}`));
   });
   const [gender, setGender] = useState(() => defaultAdjTab(index, available, matchedForm));
+  const [activeHint, setActiveHint] = useRowTooltip();
+
   const active = available.includes(gender) ? gender : (available[0] ?? "M");
   const suffix = active === "P" ? "P" : "S";
+  const visibleCases = CASES.filter(([c]) => index.has(`${active}${c}${suffix}`));
 
   return (
     <div className="flex flex-col gap-2">
@@ -353,11 +434,16 @@ function AdjTable({ index, matchedForm }: { index: TagIndex; matchedForm: string
 
       <table className="w-full border-collapse text-left">
         <tbody className="font-serif text-base leading-snug md:text-[17px]">
-          {CASES.filter(([c]) => index.has(`${active}${c}${suffix}`)).map(([c, label]) => (
+          {visibleCases.map(([c, label, fullName, question]) => (
             <tr key={c} className="border-b border-line/60 last:border-b-0">
-              <th scope="row" className="w-8 py-1.5 pr-2 font-sans text-xs font-medium text-muted">
-                {label}
-              </th>
+              <RowHeaderTooltip
+                label={label}
+                fullName={fullName}
+                question={question}
+                open={activeHint === c}
+                onToggle={() => setActiveHint((prev) => (prev === c ? null : c))}
+                onClose={() => setActiveHint((prev) => (prev === c ? null : prev))}
+              />
               <td className="py-1.5">
                 <FormCell entries={index.get(`${active}${c}${suffix}`)} matchedForm={matchedForm} />
               </td>

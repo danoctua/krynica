@@ -597,12 +597,12 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
         </div>
 
         {/* Bottom action bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 md:px-6">
-          <span className="hidden text-xs text-muted sm:inline">
-            Слоўнікавая праверка працуе без ліміту ШІ
-          </span>
-          <div className="flex w-full items-center justify-end gap-2.5 sm:w-auto">
-            {!aiResult && (
+        {!aiResult && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 md:px-6">
+            <span className="hidden text-xs text-muted sm:inline">
+              Слоўнікавая праверка працуе без ліміту ШІ
+            </span>
+            <div className="flex w-full items-center justify-end gap-2.5 sm:w-auto">
               <button
                 type="button"
                 disabled={!trimmed || busy}
@@ -611,43 +611,43 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
               >
                 {scanMut.isPending ? t.skazyScanning : t.skazyScan}
               </button>
-            )}
-            <div className="relative inline-flex flex-1 sm:flex-initial">
-              <button
-                type="button"
-                data-credits-trigger={noCredits ? "true" : undefined}
-                disabled={!trimmed || busy}
-                aria-disabled={(trimmed && !busy && noCredits) || undefined}
-                aria-expanded={noCredits ? limitOpen : undefined}
-                title={noCredits ? t.aiNoCredits : undefined}
-                onClick={() => {
-                  if (noCredits) {
-                    setLimitOpen((prev) => !prev);
-                    return;
-                  }
-                  runAi();
-                }}
-                className={`inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-control border px-4 text-sm font-medium disabled:border-line-strong disabled:bg-paper disabled:text-ink/70 disabled:opacity-60 disabled:hover:brightness-100 sm:w-auto ${
-                  noCredits
-                    ? "cursor-not-allowed border-line-strong bg-paper text-muted"
-                    : "border-ai-border bg-ai-bg text-ai-fg hover:brightness-110"
-                }`}
-              >
-                <SparkleIcon size={16} />
-                {aiMut.isPending ? "…" : trimmed ? `${t.skazyAskAi} · ${aiCost}` : t.skazyAskAi}
-              </button>
-              {noCredits && credits && (
-                <OutOfCreditsPopover
-                  open={limitOpen}
-                  onClose={() => setLimitOpen(false)}
-                  credits={credits}
-                  requiredCredits={aiCost}
-                  align="right"
-                />
-              )}
+              <div className="relative inline-flex flex-1 sm:flex-initial">
+                <button
+                  type="button"
+                  data-credits-trigger={noCredits ? "true" : undefined}
+                  disabled={!trimmed || busy}
+                  aria-disabled={(trimmed && !busy && noCredits) || undefined}
+                  aria-expanded={noCredits ? limitOpen : undefined}
+                  title={noCredits ? t.aiNoCredits : undefined}
+                  onClick={() => {
+                    if (noCredits) {
+                      setLimitOpen((prev) => !prev);
+                      return;
+                    }
+                    runAi();
+                  }}
+                  className={`inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-control border px-4 text-sm font-medium disabled:border-line-strong disabled:bg-paper disabled:text-ink/70 disabled:opacity-60 disabled:hover:brightness-100 sm:w-auto ${
+                    noCredits
+                      ? "cursor-not-allowed border-line-strong bg-paper text-muted"
+                      : "border-ai-border bg-ai-bg text-ai-fg hover:brightness-110"
+                  }`}
+                >
+                  <SparkleIcon size={16} />
+                  {aiMut.isPending ? "…" : trimmed ? `${t.skazyAskAi} · ${aiCost}` : t.skazyAskAi}
+                </button>
+                {noCredits && credits && (
+                  <OutOfCreditsPopover
+                    open={limitOpen}
+                    onClose={() => setLimitOpen(false)}
+                    credits={credits}
+                    requiredCredits={aiCost}
+                    align="right"
+                  />
+                )}
+              </div>
             </div>
           </div>
-        </div>
+        )}
 
         {/* Desktop anchored popover */}
         {popupBody && anchorPos && (
