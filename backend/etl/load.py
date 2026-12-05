@@ -51,7 +51,7 @@ COLUMNS = {
         "in_classical",
         "sources_json",
     ],
-    "wordforms": ["form_normalized", "lemma_id", "standard", "tag"],
+    "wordforms": ["form_normalized", "lemma_id", "standard", "tag", "form_display"],
     "lemma_links": ["official_lemma_id", "classical_lemma_id", "method"],
     "translations": ["ru_lemma_id", "be_lemma_id", "source_id", "rank"],
 }
@@ -188,7 +188,7 @@ async def load(
             data.add_glosses(verbum_dsl.parse_file(inputs["brs"]))
             mark = timed(f"glosses ({data.stats['glosses']})", mark)
             if (tsblm := inputs.get("tsblm2022")) and tsblm.exists():
-                data.add_definitions(verbum_tsblm.parse_file_entries(tsblm))
+                data.add_definitions(verbum_tsblm.parse_file_full_entries(tsblm))
                 mark = timed(f"definitions ({data.stats['definitions']})", mark)
             if (esbm := inputs.get("esbm")) and esbm.exists():
                 data.add_etymologies(verbum_esbm.parse_file(esbm))

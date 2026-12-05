@@ -427,3 +427,59 @@ async def test_ai_carries_etymology_and_filters_unverified_examples(make_client)
     (prompt,) = stub.prompts
     assert "etymology_esbm=" in prompt
     assert 'examples=["Ехаць на ровары."]' in prompt
+
+
+async def test_ai_drops_self_referential_alternatives(make_client):
+    stub = StubClient(
+        json.dumps(
+            {
+                "evidence_check": "classical=yes",
+                "likely_origin": "belarusian",
+                "summary": "Тэставы адказ.",
+                "alternatives_official": ["сьнег", "снег"],
+                "alternatives_classical": ["сьнег"],
+                "confidence": "high",
+            },
+            ensure_ascii=False,
+        )
+    )
+    client = make_client(stub)
+    res = await ask(client, "сьнег")
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert [a["key"] for a in body["alternatives_official"]] == ["снег"]
+    assert body["alternatives_classical"] == []
+
+
+def test_grounding_emits_multiple_senses_and_matched_form_tags():
+    from app.schemas import BeResult, Definition, FormItem, StandardStatus
+    from app.services.ai import grounding
+
+    be = [
+        BeResult(
+            lemma="заня́так",
+            key="занятак",
+            pos="noun",
+            matched_form="заняткі",
+            official=StandardStatus(status="yes", sources=[], form_found=True),
+            classical=StandardStatus(status="yes", sources=[], form_found=False),
+            bridge=None,
+            gloss=None,
+            definition=Definition(
+                text="Тое, чым хто-н. заняты; справа.",
+                source="ТСБЛМ-2022",
+                senses=[
+                    "Тое, чым хто-н. заняты; справа.",
+                    "мн. Вучэбныя гадзіны.",
+                ],
+                examples=[],
+            ),
+            note=None,
+            forms=[
+                FormItem(form="заняткі", display="заня́ткі", tag="NP,AP", standard="official")
+            ],
+        )
+    ]
+    prompt = grounding("заняткі", be, None, [])
+    assert "matched as form 'заняткі' (tags=NP,AP) of занятак" in prompt
+    assert 'defs=["Тое, чым хто-н. заняты; справа.", "мн. Вучэбныя гадзіны."]' in prompt

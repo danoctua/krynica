@@ -34,7 +34,7 @@ from app.sources import ORDER, TARASK_URL
 
 MAX_RESULTS = 6
 MAX_SUGGESTIONS = 5
-MAX_FORMS = 60
+MAX_FORMS = 120
 TRIGRAM_THRESHOLD = 0.35
 ALPHABET = "абвгдеёжзійклмнопрстуўфхцчшыьэюя'"
 CONFUSABLE = ("аоэея", "еёо", "іыи", "уўв", "гґх")
@@ -144,7 +144,33 @@ async def find_lemmas(session: AsyncSession, key: str) -> tuple[list[Match], boo
             )
         ).all()
         if lemmas:
-            return [(lemma, set()) for lemma in lemmas], False
+            matches: dict[int, Match] = {lemma.id: (lemma, set()) for lemma in lemmas}
+            has_official = any(
+                (r.in_official or r.official_legacy) and not unmarked(r) for r in lemmas
+            )
+            has_classical = any(r.in_classical for r in lemmas)
+            missing_standards: set[str] = set()
+            if not has_official:
+                missing_standards.update({"official", "nonstandard"})
+            if not has_classical:
+                missing_standards.add("classical")
+            if missing_standards:
+                rows = (
+                    await session.execute(
+                        select(Lemma, Wordform.standard)
+                        .join(Wordform, Wordform.lemma_id == Lemma.id)
+                        .where(
+                            column_form == value,
+                            Wordform.standard.in_(missing_standards),
+                            Lemma.id.notin_(list(matches.keys())),
+                        )
+                        .limit(120)
+                    )
+                ).all()
+                for lemma, standard in rows:
+                    matches.setdefault(lemma.id, (lemma, set()))[1].add(standard)
+            matched_list = list(matches.values())
+            return matched_list, any(bool(s) for _, s in matched_list)
         rows = (
             await session.execute(
                 select(Lemma, Wordform.standard)
@@ -220,7 +246,7 @@ async def find_bridge(session: AsyncSession, rows: list[Lemma]) -> Bridge | None
 
 
 async def be_results(session: AsyncSession, key: str, registry: Registry) -> list[BeResult]:
-    matches, via_form = await find_lemmas(session, key)
+    matches, _ = await find_lemmas(session, key)
     if not matches:
         return []
 
@@ -249,12 +275,18 @@ async def be_results(session: AsyncSession, key: str, registry: Registry) -> lis
         ids = [r.id for r in rows]
         form_rows = (
             await session.execute(
-                select(Wordform.form_normalized, Wordform.standard)
+                select(
+                    Wordform.form_normalized,
+                    Wordform.form_display,
+                    Wordform.tag,
+                    Wordform.standard,
+                )
                 .where(Wordform.lemma_id.in_(ids))
                 .order_by(Wordform.standard.desc(), Wordform.form_normalized)
                 .limit(400)
             )
         ).all()
+        group_via_form = bool(standards)
         official = official_status(
             rows, standards, any(f.standard == "nonstandard" for f in form_rows)
         )
@@ -285,22 +317,24 @@ async def be_results(session: AsyncSession, key: str, registry: Registry) -> lis
         if all(unmarked(r) for r in rows):
             note = "unmarked"
 
-        forms = list(dict.fromkeys((f.form_normalized, f.standard) for f in form_rows))
+        seen_forms: dict[tuple[str, str], tuple[str | None, str | None]] = {}
+        for f in form_rows:
+            seen_forms.setdefault((f.form_normalized, f.standard), (f.form_display, f.tag))
         results.append(
             BeResult(
                 lemma=rows[0].lemma_display,
                 key=rows[0].lemma_normalized,
                 pos=rows[0].pos,
-                matched_form=key if via_form else None,
+                matched_form=key if group_via_form else None,
                 official=StandardStatus(
                     status=official,
                     sources=[] if official == "no" else list(refs["official"].values()),
-                    form_found=not via_form or bool(standards & {"official", "nonstandard"}),
+                    form_found=not group_via_form or bool(standards & {"official", "nonstandard"}),
                 ),
                 classical=StandardStatus(
                     status="yes" if in_classical else "no",
                     sources=list(refs["classical"].values()) if in_classical else [],
-                    form_found=not via_form or "classical" in standards,
+                    form_found=not group_via_form or "classical" in standards,
                 ),
                 bridge=await find_bridge(session, rows),
                 gloss=Gloss(ru=gloss["gloss"], source=registry.get("brs", (0, "БРС"))[1])
@@ -309,12 +343,16 @@ async def be_results(session: AsyncSession, key: str, registry: Registry) -> lis
                 definition=Definition(
                     text=defn["definition"],
                     source=registry.get(defn["source"], (0, "ТСБЛМ-2022"))[1],
+                    senses=list(defn.get("senses") or [defn["definition"]]),
                     examples=list(defn.get("examples") or [])[:2],
                 )
                 if defn
                 else None,
                 note=note,
-                forms=[FormItem(form=f, standard=s) for f, s in forms[:MAX_FORMS]],
+                forms=[
+                    FormItem(form=form, display=display, tag=tag, standard=standard)
+                    for (form, standard), (display, tag) in seen_forms.items()
+                ][:MAX_FORMS],
             )
         )
     return results

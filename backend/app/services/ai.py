@@ -88,8 +88,9 @@ Evaluate in strict priority order:
 <output_rules>
 - `summary`: 1–2 neutral sentences in standard Belarusian (2008 official orthography; no Russian
   metalanguage calques). State dictionary status, register from `note` if relevant, source
-  language/word only if certain, or pre-2008/orthographic nuance. Never scold, judge, or invent
-  dictionary citations.
+  language/word only if certain, or pre-2008/orthographic nuance. When `<db>` provides multiple
+  senses (`defs`) with plural/usage nuance (e.g. `мн.`) or distinct homographs for a searched form,
+  briefly note that distinction. Never scold, judge, or invent dictionary citations.
 - `alternatives_official` / `alternatives_classical`: 0–3 SINGLE-WORD Belarusian lemmas per
   standard (drop multi-word РБС phrases).
   - If a standard is already `yes` (and `note` is not `rare`, `rare_branch`, `limited`), return
@@ -296,13 +297,26 @@ def grounding(
                 f"classical={result.classical.status}"
             )
             if result.matched_form:
-                line += f"; matched as a form of {result.key}"
+                tags = ",".join(
+                    dict.fromkeys(
+                        f.tag for f in result.forms if f.form == result.matched_form and f.tag
+                    )
+                )
+                if tags:
+                    line += (
+                        f"; matched as form '{result.matched_form}' (tags={tags}) of {result.key}"
+                    )
+                else:
+                    line += f"; matched as a form of {result.key}"
             if result.bridge:
                 line += f"; {result.bridge.to_standard} spelling={result.bridge.key}"
             if result.note:
                 line += f"; note={result.note}"
             if result.definition:
-                line += f"; def={result.definition.text}"
+                if len(result.definition.senses) > 1:
+                    line += f"; defs={json.dumps(result.definition.senses, ensure_ascii=False)}"
+                else:
+                    line += f"; def={result.definition.text}"
             elif result.gloss:
                 line += f"; ru_gloss={result.gloss.ru}"
             facts.append(line)
@@ -780,6 +794,8 @@ class Analyzer:
             results = []
             for word in dict.fromkeys(w.strip() for w in words if w.strip()):
                 key, ok = await lookup.verify_word(session, word, standard)
+                if key == entry.normalized_word:
+                    continue
                 results.append(Alternative(word=word[:80], key=key, verified=ok))
                 if len(results) == MAX_ALTERNATIVES:
                     break

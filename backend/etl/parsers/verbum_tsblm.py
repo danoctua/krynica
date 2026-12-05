@@ -9,6 +9,7 @@ from app.core.normalize import strip_stress
 
 MAX_DEFINITION = 220
 MAX_EXAMPLE = 180
+MAX_SENSES = 5
 MAX_EXAMPLES = 5
 
 _HEADWORD_LINE = re.compile(r'<p><strong class="hw">([^<]+)</strong>', re.I)
@@ -48,16 +49,16 @@ def clean_example(raw_html: str) -> str:
     return text if re.search(r"[а-яёіў]", text, re.I) else ""
 
 
-def parse_entries(lines: Iterable[str]) -> Iterator[tuple[str, str, list[str]]]:
-    """Yield (headword, first_definition, examples) per tsblm2022 entry."""
+def parse_full_entries(lines: Iterable[str]) -> Iterator[tuple[str, list[str], list[str]]]:
+    """Yield (headword, senses, examples) per tsblm2022 entry."""
     headword: str | None = None
     in_phraseology = False
-    definition = ""
+    senses: list[str] = []
     examples: list[str] = []
 
-    def flush() -> tuple[str, str, list[str]] | None:
-        if headword and definition:
-            return headword, definition, examples[:MAX_EXAMPLES]
+    def flush() -> tuple[str, list[str], list[str]] | None:
+        if headword and senses:
+            return headword, senses[:MAX_SENSES], examples[:MAX_EXAMPLES]
         return None
 
     for raw in lines:
@@ -69,7 +70,7 @@ def parse_entries(lines: Iterable[str]) -> Iterator[tuple[str, str, list[str]]]:
                 yield entry
             headword = None
             in_phraseology = False
-            definition = ""
+            senses = []
             examples = []
             continue
         if m := _HEADWORD_LINE.search(line):
@@ -79,7 +80,7 @@ def parse_entries(lines: Iterable[str]) -> Iterator[tuple[str, str, list[str]]]:
             headword = strip_stress(raw_hw)
             headword = _NON_ALPHA.sub("", headword).strip()
             in_phraseology = False
-            definition = ""
+            senses = []
             examples = []
             continue
         if headword is None:
@@ -89,9 +90,9 @@ def parse_entries(lines: Iterable[str]) -> Iterator[tuple[str, str, list[str]]]:
             continue
         if in_phraseology:
             continue
-        if not definition and (m := _DEFINITION_LINE.match(line)):
-            if defn := clean_definition(m.group(1)):
-                definition = defn
+        if len(senses) < MAX_SENSES and (m := _DEFINITION_LINE.match(line)):
+            if (defn := clean_definition(m.group(1))) and defn not in senses:
+                senses.append(defn)
             continue
         if len(examples) < MAX_EXAMPLES:
             for ex_match in _EXAMPLE_TAG.finditer(line):
@@ -104,9 +105,20 @@ def parse_entries(lines: Iterable[str]) -> Iterator[tuple[str, str, list[str]]]:
         yield entry
 
 
+def parse_entries(lines: Iterable[str]) -> Iterator[tuple[str, str, list[str]]]:
+    """Yield (headword, first_definition, examples) per tsblm2022 entry."""
+    for headword, senses, examples in parse_full_entries(lines):
+        yield headword, senses[0], examples
+
+
 def parse_lines(lines: Iterable[str]) -> Iterator[tuple[str, str]]:
     for headword, definition, _ in parse_entries(lines):
         yield headword, definition
+
+
+def parse_file_full_entries(path: Path) -> Iterator[tuple[str, list[str], list[str]]]:
+    with path.open(encoding="utf-8-sig") as handle:
+        yield from parse_full_entries(handle)
 
 
 def parse_file_entries(path: Path) -> Iterator[tuple[str, str, list[str]]]:

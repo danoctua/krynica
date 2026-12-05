@@ -217,3 +217,69 @@ async def test_suggest_prefix(client):
 
     empty = await client.get("/api/suggest", params={"q": "abc"})
     assert empty.status_code == 200 and empty.json()["items"] == []
+
+
+async def test_classical_lemma_also_resolves_official_wordform(client, db):
+    official_id = await db.fetchval(
+        "INSERT INTO lemmas (lemma_display, lemma_normalized, lang, pos, in_official, "
+        "official_legacy, in_classical, sources_json) "
+        "VALUES ('за́цемак', 'зацемак', 'be', 'noun', true, false, false, "
+        "'[{\"source\": \"sbm2012\"}]'::jsonb) RETURNING id"
+    )
+    classical_id = await db.fetchval(
+        "INSERT INTO lemmas (lemma_display, lemma_normalized, lang, pos, in_official, "
+        "official_legacy, in_classical, sources_json) "
+        "VALUES ('зацемкі', 'зацемкі', 'be', null, false, false, true, "
+        "'[{\"source\": \"tarask2005\"}]'::jsonb) RETURNING id"
+    )
+    await db.execute(
+        "INSERT INTO wordforms (form_normalized, lemma_id, standard, tag, form_display) VALUES "
+        "('зацемак', $1, 'official', 'NS,AS', 'за́цемак'), "
+        "('зацемкі', $1, 'official', 'NP,AP', 'за́цемкі'), "
+        "('зацемкі', $2, 'classical', null, null)",
+        official_id,
+        classical_id,
+    )
+
+    body = await check(client, "зацемкі")
+    assert [r["key"] for r in body["be"]] == ["зацемак", "зацемкі"]
+    first, second = body["be"]
+    assert first["matched_form"] == "зацемкі"
+    assert first["official"]["status"] == "yes" and first["official"]["form_found"] is True
+    assert first["forms"] == [
+        {"form": "зацемак", "display": "за́цемак", "tag": "NS,AS", "standard": "official"},
+        {"form": "зацемкі", "display": "за́цемкі", "tag": "NP,AP", "standard": "official"},
+    ]
+    assert second["matched_form"] is None
+    assert second["classical"]["status"] == "yes" and second["official"]["status"] == "no"
+
+
+async def test_classical_plural_lemma_stays_available_alongside_official_lemma(client, db):
+    both_id = await db.fetchval(
+        "INSERT INTO lemmas (lemma_display, lemma_normalized, lang, pos, in_official, "
+        "official_legacy, in_classical, sources_json) "
+        "VALUES ('заня́так', 'занятак', 'be', 'noun', true, false, true, "
+        "'[{\"source\": \"sbm2012\"}, {\"source\": \"tarask2005\"}]'::jsonb) RETURNING id"
+    )
+    bare_id = await db.fetchval(
+        "INSERT INTO lemmas (lemma_display, lemma_normalized, lang, pos, in_official, "
+        "official_legacy, in_classical, sources_json) "
+        "VALUES ('заняткі', 'заняткі', 'be', null, false, false, true, "
+        "'[{\"source\": \"tarask2005\"}]'::jsonb) RETURNING id"
+    )
+    await db.execute(
+        "INSERT INTO wordforms (form_normalized, lemma_id, standard, tag, form_display) VALUES "
+        "('занятак', $1, 'official', 'NS,AS', 'заня́так'), "
+        "('заняткі', $1, 'official', 'NP,AP', 'заня́ткі'), "
+        "('заняткі', $2, 'classical', null, null)",
+        both_id,
+        bare_id,
+    )
+
+    body = await check(client, "заняткі")
+    assert [r["key"] for r in body["be"]] == ["занятак", "заняткі"]
+    first, second = body["be"]
+    assert first["matched_form"] == "заняткі"
+    assert first["official"]["status"] == "yes" and first["official"]["form_found"] is True
+    assert second["matched_form"] is None
+    assert second["classical"]["status"] == "yes" and second["official"]["status"] == "no"

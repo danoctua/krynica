@@ -43,6 +43,7 @@ class Wordform(Base):
     )
     standard: Mapped[str] = mapped_column(primary_key=True)
     tag: Mapped[str | None]
+    form_display: Mapped[str | None] = mapped_column(default=None)
 
 
 class LemmaLink(Base):

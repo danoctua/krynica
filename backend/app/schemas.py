@@ -42,11 +42,14 @@ class Gloss(BaseModel):
 class Definition(BaseModel):
     text: str
     source: str
+    senses: list[str] = []
     examples: list[str] = []
 
 
 class FormItem(BaseModel):
     form: str
+    display: str | None = None
+    tag: str | None = None
     standard: Literal["official", "classical", "nonstandard"]
 
 

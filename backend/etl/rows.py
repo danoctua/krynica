@@ -32,6 +32,7 @@ class LemmaRow:
     unmarked: bool = False
     gloss: str | None = None
     definition: str | None = None
+    senses: list[str] = field(default_factory=list)
     examples: list[str] = field(default_factory=list)
     etymology: str | None = None
 
@@ -48,6 +49,8 @@ class LemmaRow:
             entries.append({"source": "brs", "gloss": self.gloss})
         if self.definition:
             defn_entry: dict = {"source": "tsblm2022", "definition": self.definition}
+            if len(self.senses) > 1:
+                defn_entry["senses"] = self.senses
             if self.examples:
                 defn_entry["examples"] = self.examples
             entries.append(defn_entry)
@@ -56,7 +59,9 @@ class LemmaRow:
         return entries
 
 
-Wordform = tuple[str, int, str, str | None]  # form_normalized, lemma_id, standard, tag
+Wordform = tuple[
+    str, int, str, str | None, str | None
+]  # form_normalized, lemma_id, standard, tag, form_display
 
 
 def is_blocked(variant: VariantRec) -> bool:
@@ -104,7 +109,7 @@ class Dataset:
         row.sources.add("tarask2005")
         self._classical_used.add(row.key)
         for form in self.classical[row.key][1]:
-            yield form, row.id, "classical", None
+            yield form, row.id, "classical", None, None
 
     def finish_classical(self) -> Iterator[Wordform]:
         for key, (lemma, _) in self.classical.items():
@@ -137,7 +142,7 @@ class Dataset:
 
     def add_paradigm(self, paradigm: ParadigmRec) -> Iterator[Wordform]:
         for key, variants in self._group_variants(paradigm).items():
-            forms: dict[tuple[str, str], str] = {}
+            forms: dict[tuple[str, str], tuple[list[str], str | None]] = {}
             official: VariantRec | None = None
             legacy = False
             marked = False
@@ -147,7 +152,9 @@ class Dataset:
                 blocked = is_blocked(variant)
                 spelling = key_of(variant.lemma)
                 if spelling != key:
-                    forms.setdefault((spelling, "nonstandard"), "")
+                    forms.setdefault(
+                        (spelling, "nonstandard"), ([], grammardb_to_display(variant.lemma))
+                    )
                 else:
                     if variant.regulation in NOTED_REGULATION:
                         note = note or variant.regulation
@@ -167,7 +174,20 @@ class Dataset:
                     else:
                         standard = "nonstandard"
                         legacy = legacy or (usable and "A1957" in form.pravapis)
-                    forms.setdefault((form_key, standard), form.tag)
+                    display = grammardb_to_display(form.text)
+                    entry_key = (form_key, standard)
+                    if entry_key not in forms:
+                        forms[entry_key] = ([form.tag] if form.tag else [], display)
+                    else:
+                        tags, prev_display = forms[entry_key]
+                        if form.tag and form.tag not in tags:
+                            tags.append(form.tag)
+                        if (
+                            display
+                            and "\u0301" in display
+                            and (not prev_display or "\u0301" not in prev_display)
+                        ):
+                            forms[entry_key] = (tags, display)
 
             sources = {s for s in sources if s in BY_ID}
             if note or not sources or not marked:
@@ -182,8 +202,8 @@ class Dataset:
                 note=note,
                 unmarked=not marked,
             )
-            for (form_key, standard), tag in forms.items():
-                yield form_key, row.id, standard, tag or None
+            for (form_key, standard), (tags, display) in forms.items():
+                yield form_key, row.id, standard, ",".join(tags) or None, display
             yield from self._attach_classical(row)
 
     # -- verbum --
@@ -210,19 +230,26 @@ class Dataset:
                 self.stats["glosses"] += 1
 
     def add_definitions(
-        self, entries: Iterable[tuple[str, str] | tuple[str, str, list[str]]]
+        self,
+        entries: Iterable[
+            tuple[str, str] | tuple[str, str, list[str]] | tuple[str, list[str], list[str]]
+        ],
     ) -> None:
         seen: set[str] = set()
         for item in entries:
-            headword, definition = item[0], item[1]
+            headword, raw_defn = item[0], item[1]
             examples = item[2] if len(item) > 2 else []
+            senses = [raw_defn] if isinstance(raw_defn, str) else list(raw_defn)
+            if not senses:
+                continue
             key = key_of(headword)
             if key is None or key in seen:
                 continue
             seen.add(key)
             row = self.best_row(key)
             if row and (row.in_official or row.official_legacy):
-                row.definition = definition
+                row.definition = senses[0]
+                row.senses = senses[:5]
                 row.examples = list(examples)[:5]
                 self.stats["definitions"] += 1
 

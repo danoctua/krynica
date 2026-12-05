@@ -167,3 +167,40 @@ def test_esbm_parser():
     assert list(verbum_esbm.parse_lines(sample)) == [
         ("ровар", "м. Запазычана з польск. rower."),
     ]
+
+
+def test_rows_accumulate_syncretic_tags_and_stressed_display():
+    xml = """<Paradigm pdgId="3" lemma="заня+так" tag="NCIINF1" regulation="official">
+      <Variant id="a" lemma="заня+так" pravapis="A2008">
+        <Form tag="NS">заня+так</Form>
+        <Form tag="AS">заня+так</Form>
+        <Form tag="GS">заня+тку</Form>
+        <Form tag="NP">заня+ткі</Form>
+      </Variant>
+    </Paradigm>"""
+    data = Dataset()
+    forms = list(data.add_paradigm(grammardb.parse_paradigm(etree.fromstring(xml))))
+    by_form = {(f[0], f[2]): (f[3], f[4]) for f in forms}
+    assert by_form[("занятак", "official")] == ("NS,AS", "заня\u0301так")
+    assert by_form[("занятку", "official")] == ("GS", "заня\u0301тку")
+    assert by_form[("заняткі", "official")] == ("NP", "заня\u0301ткі")
+
+
+def test_tsblm_parser_multiple_senses_before_phraseology():
+    sample = [
+        '<p><strong class="hw">заня́так</strong>, -тку, <i><v-abbr>м.</v-abbr></i></p>',
+        '<p class="ms-2"><strong>1.</strong> Тое, чым хто<v-abbr>-н.</v-abbr> заняты; справа.</p>',
+        '<p class="ms-4"><v-ex><i>Род заняткаў.</i></v-ex></p>',
+        '<p class="ms-2"><strong>2.</strong> <i><v-abbr>мн.</v-abbr></i> Вучэбныя гадзіны.</p>',
+        '<p class="ms-4"><v-ex><i>У школе пачаліся заняткі.</i></v-ex></p>',
+        "<p><v-abbr>◊</v-abbr></p>",
+        '<p class="ms-2"><strong class="phr">Ісці на заняткі</strong> — вучыцца.</p>',
+        "<hr/>",
+    ]
+    assert list(verbum_tsblm.parse_full_entries(sample)) == [
+        (
+            "занятак",
+            ["Тое, чым хто-н. заняты; справа.", "мн. Вучэбныя гадзіны."],
+            ["Род заняткаў.", "У школе пачаліся заняткі."],
+        )
+    ]
