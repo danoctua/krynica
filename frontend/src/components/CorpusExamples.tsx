@@ -73,7 +73,7 @@ export function CorpusExamples({
           type="button"
           aria-expanded={false}
           onClick={() => setOpen(true)}
-          className="w-fit text-xs font-medium text-rust hover:text-rust-hover"
+          className="w-fit py-0.5 text-sm font-medium text-rust hover:text-rust-hover"
         >
           {hasLocalExamples ? t.corpusMoreTrigger : t.corpusTitle}
         </button>
@@ -85,18 +85,18 @@ export function CorpusExamples({
           initial={reduced ? { opacity: 0 } : { opacity: 0, height: 0 }}
           animate={reduced ? { opacity: 1 } : { opacity: 1, height: "auto" }}
           transition={{ duration: 0.22, ease: EASE }}
-          className="flex flex-col gap-2.5 overflow-hidden pt-1 text-sm"
+          className="flex flex-col gap-2.5 overflow-hidden pt-1 text-base"
         >
           {pending && (
             <div data-testid="corpus-loader" className="flex flex-col gap-2.5 border-l border-line pl-3">
               <div className="flex items-center justify-between gap-3">
-                <p role="status" className="text-xs text-muted">
+                <p role="status" className="text-sm text-muted">
                   {loadingStageText(elapsed)}
                 </p>
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="shrink-0 text-xs font-medium text-rust hover:text-rust-hover"
+                  className="shrink-0 text-sm font-medium text-rust hover:text-rust-hover"
                 >
                   {t.corpusCollapse}
                 </button>
@@ -110,7 +110,7 @@ export function CorpusExamples({
           )}
 
           {!pending && corpusQuery.isError && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-l border-line pl-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-l border-line pl-3 text-sm">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="text-muted">{t.corpusUnavailable}</span>
                 <button
@@ -132,7 +132,7 @@ export function CorpusExamples({
           )}
 
           {!pending && data && data.total_count === 0 && (
-            <div className="flex flex-wrap items-center justify-between gap-2 border-l border-line pl-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-l border-line pl-3 text-sm">
               <span className="text-muted">{t.corpusEmpty}</span>
               <button
                 type="button"
@@ -146,7 +146,7 @@ export function CorpusExamples({
 
           {!pending && data && data.total_count > 0 && (
             <div className="flex flex-col gap-2.5 border-l border-line pl-3">
-              <div className="flex items-baseline justify-between gap-3 text-xs">
+              <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="text-muted tabular-nums">
                   БНК · {formatCount(data.total_count)}
                   {data.subcorpuses.length > 0 &&
@@ -185,7 +185,7 @@ export function CorpusExamples({
                           )}
                         </p>
                         {(meta || ex.subcorpus_label) && (
-                          <div className="text-xs text-muted">
+                          <div className="text-sm text-muted">
                             {ex.source_link ? (
                               <a
                                 href={ex.source_link}
@@ -210,7 +210,7 @@ export function CorpusExamples({
                 href={data.deep_link}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-fit text-xs font-medium text-rust hover:text-rust-hover"
+                className="w-fit py-0.5 text-sm font-medium text-rust hover:text-rust-hover"
               >
                 {t.corpusMore}
               </a>

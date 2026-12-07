@@ -278,7 +278,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1.5 text-xs">
+      <div className="flex flex-wrap items-center gap-1.5 text-sm">
         {selectedSeg.category && (
           <span className="rounded bg-raised px-2 py-0.5 text-muted">
             {CATEGORY_LABEL[selectedSeg.category]}
@@ -310,7 +310,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
               setRolledBack((prev) => ({ ...prev, [selectedSegIndex]: false }));
               closePopup();
             }}
-            className="inline-flex min-h-9 items-center rounded-control border border-ai-border bg-ai-bg px-3.5 text-xs font-medium text-ai-fg hover:brightness-110"
+            className="inline-flex min-h-9 items-center rounded-control border border-ai-border bg-ai-bg px-3.5 text-sm font-medium text-ai-fg hover:brightness-110"
           >
             {t.skazyReapply}
           </button>
@@ -321,7 +321,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
               setRolledBack((prev) => ({ ...prev, [selectedSegIndex]: true }));
               closePopup();
             }}
-            className="inline-flex min-h-9 items-center rounded-control border border-line-strong bg-raised px-3.5 text-xs font-medium text-ink hover:bg-line"
+            className="inline-flex min-h-9 items-center rounded-control border border-line-strong bg-raised px-3.5 text-sm font-medium text-ink hover:bg-line"
           >
             {t.skazyRollback}
           </button>
@@ -335,7 +335,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
           <strong className="break-words [overflow-wrap:anywhere] font-serif text-lg text-ink">
             {selectedToken.text}
           </strong>
-          <span className="rounded bg-raised px-2 py-0.5 text-xs text-muted">
+          <span className="rounded bg-raised px-2 py-0.5 text-sm text-muted">
             {STATUS_LABEL[selectedToken.status]}
           </span>
         </div>
@@ -353,7 +353,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
 
       {appliedScanFixes[selectedTokenIndex] ? (
         <div className="flex items-center justify-between gap-2 border-t border-line pt-2.5">
-          <span className="text-xs text-yes-fg">
+          <span className="text-sm text-yes-fg">
             Заменена на «{appliedScanFixes[selectedTokenIndex]}»
           </span>
           <button
@@ -366,7 +366,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
               });
               closePopup();
             }}
-            className="inline-flex min-h-9 items-center rounded-control border border-line-strong bg-raised px-3 text-xs font-medium text-ink hover:bg-line"
+            className="inline-flex min-h-9 items-center rounded-control border border-line-strong bg-raised px-3 text-sm font-medium text-ink hover:bg-line"
           >
             {t.skazyRevertFix}
           </button>
@@ -374,7 +374,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
       ) : (
         selectedToken.suggestions.length > 0 && (
           <div className="flex flex-col gap-1.5 border-t border-line pt-2.5">
-            <span className="text-xs text-muted">Варыянты са слоўнікаў:</span>
+            <span className="text-sm text-muted">Варыянты са слоўнікаў:</span>
             <div className="flex flex-wrap gap-1.5">
               {selectedToken.suggestions.map((suggestion) => (
                 <button
@@ -384,7 +384,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                     setAppliedScanFixes((prev) => ({ ...prev, [selectedTokenIndex]: suggestion }));
                     closePopup();
                   }}
-                  className="inline-flex min-h-9 items-center rounded-control border border-rust/40 bg-ai-bg/60 px-2.5 text-xs font-medium text-rust hover:border-rust"
+                  className="inline-flex min-h-9 items-center rounded-control border border-rust/40 bg-ai-bg/60 px-2.5 text-sm font-medium text-rust hover:border-rust"
                 >
                   → {suggestion}
                 </button>
@@ -398,7 +398,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
         <div className="border-t border-line pt-2">
           <Link
             href={wordPath(selectedToken.key)}
-            className="text-xs font-medium text-rust hover:text-rust-hover"
+            className="text-sm font-medium text-rust hover:text-rust-hover"
           >
             Адкрыць у слоўніку →
           </Link>
@@ -431,7 +431,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
             <div
               role="radiogroup"
               aria-label={t.orthography}
-              className="inline-flex rounded-control border border-line bg-paper p-0.5 text-xs"
+              className="inline-flex rounded-control border border-line bg-paper p-0.5 text-sm"
             >
               {(["official", "classical"] as const).map((std) => {
                 const active = standard === std;
@@ -461,11 +461,11 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
               <button
                 type="button"
                 onClick={returnToEdit}
-                className="inline-flex min-h-9 shrink-0 items-center rounded-control border border-line-strong bg-paper px-3 text-xs font-medium text-ink hover:bg-line"
+                className="inline-flex min-h-9 shrink-0 items-center rounded-control border border-line-strong bg-paper px-3 text-sm font-medium text-ink hover:bg-line"
               >
                 {t.skazyEditText}
               </button>
-              <span className="hidden text-xs text-muted sm:inline">
+              <span className="hidden text-sm text-muted sm:inline">
                 {aiResult
                   ? `${t.modes[aiResult.standard]} · правак: ${activeAiEditsCount} з ${aiResult.edits_count}`
                   : scanResult
@@ -480,7 +480,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
               <button
                 type="button"
                 onClick={() => setText(t.skazyExampleText)}
-                className="min-h-9 text-xs font-medium text-rust hover:text-rust-hover"
+                className="min-h-9 text-sm font-medium text-rust hover:text-rust-hover"
               >
                 {t.skazyExamplePrompt}
               </button>
@@ -489,20 +489,20 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
               <button
                 type="button"
                 onClick={() => setText("")}
-                className="min-h-9 text-xs text-muted hover:text-ink"
+                className="min-h-9 text-sm text-muted hover:text-ink"
               >
                 {t.clear}
               </button>
             )}
             {!inReview ? (
-              <span className="text-xs text-muted">
+              <span className="text-sm text-muted">
                 {text.length} / {MAX_CHARS}
               </span>
             ) : (
               <button
                 type="button"
                 onClick={copyCurrent}
-                className="inline-flex min-h-9 items-center rounded-control border border-line-strong bg-paper px-3 text-xs font-medium text-ink hover:bg-line"
+                className="inline-flex min-h-9 items-center rounded-control border border-line-strong bg-paper px-3 text-sm font-medium text-ink hover:bg-line"
               >
                 {copied ? t.skazyCopied : t.skazyCopy}
               </button>
@@ -529,7 +529,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
               {aiResult.edits_count === 0 ? (
                 <p className="text-sm text-yes-fg">{t.skazyNoEdits}</p>
               ) : (
-                <p className="text-xs text-muted">
+                <p className="text-sm text-muted">
                   Націсніце на падкрэсленую праўку, каб праглядзець або адмяніць яе.
                 </p>
               )}
@@ -567,7 +567,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                 })}
               </p>
               {aiResult.corpus_queries && aiResult.corpus_queries.length > 0 && (
-                <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-3 text-xs">
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-3 text-sm">
                   <span className="text-muted">{t.skazyCorpusChecked}</span>
                   {aiResult.corpus_queries.map((q) => (
                     <a
@@ -588,7 +588,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
 
           {scanResult && !aiResult && (
             <div className="flex min-w-0 flex-col gap-3">
-              <p className="text-xs text-muted">
+              <p className="text-sm text-muted">
                 {scanResult.summary.flagged > 0
                   ? "Націсніце на выдзеленае слова, каб убачыць тлумачэнне і варыянты."
                   : "Словы правераны — заўваг няма."}
@@ -644,7 +644,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
         {/* Bottom action bar */}
         {!aiResult && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 md:px-6">
-            <span className="hidden text-xs text-muted sm:inline">
+            <span className="hidden text-sm text-muted sm:inline">
               Слоўнікавая праверка працуе без ліміту ШІ
             </span>
             <div className="flex w-full flex-wrap items-center justify-end gap-2.5 sm:w-auto sm:flex-nowrap">
@@ -775,9 +775,9 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                               />
                               {opt.title}
                             </span>
-                            <span className="text-xs text-muted tabular-nums">{opt.cost}</span>
+                            <span className="text-sm text-muted tabular-nums">{opt.cost}</span>
                           </div>
-                          <span className="pl-3 text-xs leading-snug text-muted">{opt.hint}</span>
+                          <span className="pl-3 text-sm leading-snug text-muted">{opt.hint}</span>
                         </button>
                       );
                     })}

@@ -12,7 +12,8 @@ import { Providers } from "./providers";
 
 const plex = IBM_Plex_Sans({
   variable: "--font-plex",
-  weight: ["400", "500"],
+  weight: ["400", "500", "600"],
+  style: ["normal", "italic"],
   subsets: ["cyrillic", "latin"],
 });
 

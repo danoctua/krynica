@@ -64,7 +64,7 @@ export function SourceList({ result, mode }: { result: BeResult; mode: Mode }) {
                         <span className="text-base font-medium group-hover:text-rust">
                           {row.short}{" "}
                           <span
-                            className="text-xs text-muted group-hover:text-rust"
+                            className="text-sm text-muted group-hover:text-rust"
                             aria-hidden="true"
                           >
                             ↗

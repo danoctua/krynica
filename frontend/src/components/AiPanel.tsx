@@ -208,7 +208,7 @@ export function AiPanel({
                     window.prompt(t.aiCopy, text);
                   }
                 }}
-                className="inline-flex h-8 items-center gap-1.5 rounded-control px-2.5 text-xs font-medium text-muted transition-colors hover:bg-raised hover:text-ink"
+                className="inline-flex h-8 items-center gap-1.5 rounded-control px-2.5 text-sm font-medium text-muted transition-colors hover:bg-raised hover:text-ink"
               >
                 <CopyIcon size={14} />
                 <span aria-live="polite">{copied ? t.aiCopied : t.aiCopy}</span>
@@ -285,20 +285,20 @@ function Answer({ answer }: { answer: AiResponse }) {
         <motion.div
           variants={item}
           data-testid="ai-etymology"
-          className="flex flex-col gap-1 border-t border-line pt-3 text-sm leading-relaxed"
+          className="flex flex-col gap-1 border-t border-line pt-3 leading-relaxed"
         >
-          <span className="font-medium text-muted">{t.aiEtymology}</span>
-          <p className="text-ink/90">{answer.etymology}</p>
+          <span className="text-sm font-medium text-muted">{t.aiEtymology}</span>
+          <p className="text-base text-ink/90">{answer.etymology}</p>
         </motion.div>
       )}
       {answer.examples && answer.examples.length > 0 && (
         <motion.div
           variants={item}
           data-testid="ai-examples"
-          className="flex flex-col gap-1.5 border-t border-line pt-3 text-sm leading-relaxed"
+          className="flex flex-col gap-1.5 border-t border-line pt-3 leading-relaxed"
         >
-          <span className="font-medium text-muted">{t.aiExamples}</span>
-          <ul className="flex flex-col gap-1 text-ink/90">
+          <span className="text-sm font-medium text-muted">{t.aiExamples}</span>
+          <ul className="flex flex-col gap-1 text-base text-ink/90">
             {answer.examples.map((example) => (
               <li key={example} className="border-l border-line-strong pl-2.5 italic">
                 {example}

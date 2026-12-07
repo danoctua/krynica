@@ -32,7 +32,7 @@ export function NotFoundCard({
           <h1 className="font-serif text-[48px] leading-none font-medium tracking-[-0.02em] break-words md:text-[72px]">
             {word.replaceAll("'", "ʼ")}
           </h1>
-          <p className="text-sm leading-normal text-muted md:text-base">{t.notFound}</p>
+          <p className="text-base leading-normal text-muted">{t.notFound}</p>
         </motion.div>
         <div className="order-2 flex flex-col gap-1.5">
           <StatusRow standard="official" status="no" />

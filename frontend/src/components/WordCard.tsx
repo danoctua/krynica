@@ -29,11 +29,11 @@ function DefinitionBlock({
   return (
     <div className="flex flex-col gap-1.5">
       {senses.length > 1 ? (
-        <div className="flex flex-col gap-1 text-sm leading-relaxed text-ink/90 md:text-base">
+        <div className="flex flex-col gap-1 text-base leading-relaxed text-ink/90">
           <ol data-testid="definition" className="flex flex-col gap-1">
             {shown.map((sense, idx) => (
               <li key={sense} className="flex items-baseline gap-1.5">
-                <span className="shrink-0 text-xs font-medium text-muted">{idx + 1}.</span>
+                <span className="shrink-0 text-sm font-medium text-muted">{idx + 1}.</span>
                 <span>
                   {sense}
                   {idx === shown.length - 1 && (
@@ -50,14 +50,14 @@ function DefinitionBlock({
             <button
               type="button"
               onClick={() => setExpanded((prev) => !prev)}
-              className="w-fit text-xs font-medium text-rust hover:text-rust-hover"
+              className="w-fit py-0.5 text-sm font-medium text-rust hover:text-rust-hover"
             >
               {expanded ? "Згарнуць" : `+ яшчэ (${senses.length - PREVIEW_SENSES})`}
             </button>
           )}
         </div>
       ) : (
-        <p data-testid="definition" className="text-sm leading-relaxed text-ink/90 md:text-base">
+        <p data-testid="definition" className="text-base leading-relaxed text-ink/90">
           {definition.text} <span className="text-muted">— {definition.source}</span>
         </p>
       )}
@@ -149,7 +149,7 @@ export function WordCard({
                     }`}
                   >
                     <span className="font-serif text-base leading-none">{tab.lemma}</span>
-                    {hint && <span className="text-xs opacity-80">({hint})</span>}
+                    {hint && <span className="text-sm opacity-80">({hint})</span>}
                   </button>
                 );
               })}
@@ -160,7 +160,7 @@ export function WordCard({
           </Title>
           {(line || result.definition || (result.note && t.notes[result.note])) && (
             <div className="flex flex-col gap-2">
-              {line && <p className="text-sm leading-normal text-muted md:text-base">{line}</p>}
+              {line && <p className="text-base leading-normal text-muted">{line}</p>}
               {result.definition && (
                 <DefinitionBlock
                   key={`${result.lemma}-${result.pos}-${result.key}`}
@@ -219,7 +219,7 @@ export function WordCard({
           {localExamples.length > 0 && (
             <ul
               data-testid="definition-examples"
-              className="flex flex-col gap-1.5 border-l border-line pl-3 text-sm leading-relaxed text-ink/90"
+              className="flex flex-col gap-1.5 border-l border-line pl-3 text-base leading-relaxed text-ink/90"
             >
               {localExamples.map((example) => (
                 <li key={example}>{example}</li>
