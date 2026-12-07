@@ -22,7 +22,7 @@ import type {
 
 import { OutOfCreditsPopover } from "./AiCreditsBadge";
 import { useCredits } from "./AiPanel";
-import { CloseIcon, SparkleIcon } from "./icons";
+import { ChevronIcon, CloseIcon, SparkleIcon } from "./icons";
 
 const MAX_CHARS = 4096;
 const CHARS_PER_CREDIT = 200;
@@ -94,11 +94,13 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
 
   const [anchorPos, setAnchorPos] = useState<AnchorPos | null>(null);
   const [limitOpen, setLimitOpen] = useState(false);
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const surfaceRef = useRef<HTMLDivElement>(null);
   const desktopPopupRef = useRef<HTMLDivElement>(null);
   const mobilePopupRef = useRef<HTMLDivElement>(null);
+  const modeMenuRef = useRef<HTMLDivElement>(null);
 
   const inReview = scanResult !== null || aiResult !== null;
   const popupOpen = selectedTokenIndex !== null || selectedSegIndex !== null;
@@ -146,6 +148,24 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
       document.removeEventListener("pointerdown", onPointerDown);
     };
   }, [popupOpen, closePopup]);
+
+  useEffect(() => {
+    if (!modeMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setModeMenuOpen(false);
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (target && modeMenuRef.current?.contains(target)) return;
+      setModeMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [modeMenuOpen]);
 
   const currentText = useMemo(() => {
     if (aiResult) return assembleAiText(aiResult.segments, rolledBack);
@@ -623,55 +643,32 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
 
         {/* Bottom action bar */}
         {!aiResult && (
-          <div className="flex flex-col gap-3 border-t border-line px-4 py-3 md:px-6">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex flex-col gap-1">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line px-4 py-3 md:px-6">
+            <span className="hidden text-xs text-muted sm:inline">
+              Слоўнікавая праверка працуе без ліміту ШІ
+            </span>
+            <div className="flex w-full flex-wrap items-center justify-end gap-2.5 sm:w-auto sm:flex-nowrap">
+              <button
+                type="button"
+                disabled={!trimmed || busy}
+                onClick={runScan}
+                className="inline-flex h-11 min-w-[140px] flex-1 items-center justify-center rounded-control border border-line-strong bg-paper px-4 text-sm font-medium text-ink hover:bg-line disabled:text-ink/70 disabled:opacity-60 sm:min-w-0 sm:flex-initial"
+              >
+                {scanMut.isPending ? t.skazyScanning : t.skazyScan}
+              </button>
+              <div
+                ref={modeMenuRef}
+                className="relative inline-flex min-w-[220px] flex-1 sm:min-w-0 sm:flex-initial"
+              >
                 <div
-                  role="radiogroup"
-                  aria-label="Узровень праверкі ШІ"
-                  className="inline-flex w-fit rounded-control border border-line bg-paper p-0.5 text-xs"
+                  className={`inline-flex h-11 w-full overflow-hidden rounded-control border sm:w-auto ${
+                    !trimmed || busy
+                      ? "border-line-strong bg-paper text-ink/70 opacity-60"
+                      : noCredits
+                        ? "border-line-strong bg-paper text-muted"
+                        : "border-ai-border bg-ai-bg text-ai-fg"
+                  }`}
                 >
-                  {(
-                    [
-                      { id: "simple", label: t.skazyModeSimple, cost: baseAiCost },
-                      { id: "deep", label: t.skazyModeDeep, cost: deepAiCost },
-                    ] as const
-                  ).map((opt) => {
-                    const active = aiMode === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        role="radio"
-                        aria-checked={active}
-                        onClick={() => setAiMode(opt.id)}
-                        className={`min-h-8 rounded-[4px] px-2.5 py-1 font-medium transition-colors ${
-                          active
-                            ? "border border-line-strong bg-raised text-ink"
-                            : "text-muted hover:text-ink"
-                        }`}
-                      >
-                        {opt.label} · {opt.cost}
-                      </button>
-                    );
-                  })}
-                </div>
-                <span className="hidden text-xs text-muted sm:inline">
-                  {aiMode === "deep"
-                    ? t.skazyDeepHint
-                    : "Слоўнікавая праверка працуе без ліміту ШІ"}
-                </span>
-              </div>
-              <div className="flex w-full items-center justify-end gap-2.5 sm:w-auto">
-                <button
-                  type="button"
-                  disabled={!trimmed || busy}
-                  onClick={runScan}
-                  className="inline-flex h-11 flex-1 items-center justify-center rounded-control border border-line-strong bg-paper px-4 text-sm font-medium text-ink hover:bg-line disabled:text-ink/70 disabled:opacity-60 sm:flex-initial"
-                >
-                  {scanMut.isPending ? t.skazyScanning : t.skazyScan}
-                </button>
-                <div className="relative inline-flex flex-1 sm:flex-initial">
                   <button
                     type="button"
                     data-credits-trigger={noCredits ? "true" : undefined}
@@ -680,31 +677,122 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                     aria-expanded={noCredits ? limitOpen : undefined}
                     title={noCredits ? t.aiNoCredits : undefined}
                     onClick={() => {
+                      setModeMenuOpen(false);
                       if (noCredits) {
                         setLimitOpen((prev) => !prev);
                         return;
                       }
                       runAi();
                     }}
-                    className={`inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-control border px-4 text-sm font-medium disabled:border-line-strong disabled:bg-paper disabled:text-ink/70 disabled:opacity-60 disabled:hover:brightness-100 sm:w-auto ${
-                      noCredits
-                        ? "cursor-not-allowed border-line-strong bg-paper text-muted"
-                        : "border-ai-border bg-ai-bg text-ai-fg hover:brightness-110"
+                    className={`inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap px-4 text-sm font-medium transition-colors ${
+                      !trimmed || busy
+                        ? ""
+                        : noCredits
+                          ? "cursor-not-allowed"
+                          : "hover:brightness-110"
                     }`}
                   >
                     <SparkleIcon size={16} />
-                    {aiMut.isPending ? "…" : trimmed ? `${t.skazyAskAi} · ${aiCost}` : t.skazyAskAi}
+                    <span>
+                      {aiMut.isPending
+                        ? "…"
+                        : trimmed
+                          ? `${t.skazyAskAi} · ${aiCost}${aiMode === "deep" ? "★" : ""}`
+                          : aiMode === "deep"
+                            ? `${t.skazyAskAi} ★`
+                            : t.skazyAskAi}
+                    </span>
                   </button>
-                  {noCredits && credits && (
-                    <OutOfCreditsPopover
-                      open={limitOpen}
-                      onClose={() => setLimitOpen(false)}
-                      credits={credits}
-                      requiredCredits={aiCost}
-                      align="right"
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={modeMenuOpen}
+                    aria-label={t.skazyModeMenuLabel}
+                    disabled={busy}
+                    onClick={() => {
+                      setLimitOpen(false);
+                      setModeMenuOpen((prev) => !prev);
+                    }}
+                    className={`inline-flex w-10 shrink-0 items-center justify-center border-l transition-colors ${
+                      !trimmed || busy
+                        ? "border-line-strong"
+                        : noCredits
+                          ? "border-line-strong hover:bg-raised"
+                          : "border-ai-border hover:brightness-110"
+                    }`}
+                  >
+                    <ChevronIcon
+                      size={15}
+                      className={`transition-transform ${modeMenuOpen ? "-rotate-90" : "rotate-90"}`}
                     />
-                  )}
+                  </button>
                 </div>
+
+                {modeMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label={t.skazyModeMenuLabel}
+                    className="absolute right-0 bottom-full z-40 mb-2 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-card border border-line-strong bg-paper p-1.5 shadow-xl"
+                  >
+                    {(
+                      [
+                        {
+                          id: "simple" as const,
+                          title: t.skazyModeSimple,
+                          cost: String(baseAiCost),
+                          hint: t.skazySimpleHint,
+                        },
+                        {
+                          id: "deep" as const,
+                          title: t.skazyModeDeep,
+                          cost: `${deepAiCost}★`,
+                          hint: t.skazyDeepHint,
+                        },
+                      ]
+                    ).map((opt) => {
+                      const active = aiMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          onClick={() => {
+                            setAiMode(opt.id);
+                            setModeMenuOpen(false);
+                          }}
+                          className={`flex flex-col gap-0.5 rounded-control px-3 py-2 text-left transition-colors ${
+                            active ? "bg-raised text-ink" : "text-ink/90 hover:bg-raised/60"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-sm font-medium">
+                            <span className="flex items-center gap-1.5">
+                              <span
+                                aria-hidden="true"
+                                className={`inline-block size-1.5 rounded-full ${
+                                  active ? "bg-rust" : "bg-transparent"
+                                }`}
+                              />
+                              {opt.title}
+                            </span>
+                            <span className="text-xs text-muted tabular-nums">{opt.cost}</span>
+                          </div>
+                          <span className="pl-3 text-xs leading-snug text-muted">{opt.hint}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {noCredits && credits && (
+                  <OutOfCreditsPopover
+                    open={limitOpen}
+                    onClose={() => setLimitOpen(false)}
+                    credits={credits}
+                    requiredCredits={aiCost}
+                    align="right"
+                  />
+                )}
               </div>
             </div>
           </div>

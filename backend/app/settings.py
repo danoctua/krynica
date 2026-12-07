@@ -19,7 +19,7 @@ class Settings(DatabaseSettings):
     # Local testing only: answer AI requests with canned data instead of calling Gemini.
     gemini_fake: bool = False
     gemini_fake_delay_ms: int = 0
-    prompt_version: str = "v5"
+    prompt_version: str = "v6"
     # Uncached AI breakdowns per visitor per week (Monday 00:00 UTC). Stored answers are free.
     ai_credits_per_week: int = 10
     ai_ip_credits_per_week: int = 40

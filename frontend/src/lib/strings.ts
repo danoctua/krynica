@@ -214,7 +214,9 @@ export const t = {
   skazyScanning: "Правяраем…",
   skazyAskAi: "Выправіць з ШІ",
   skazyModeSimple: "Хуткая праверка",
+  skazySimpleHint: "Арфаграфія, граматыка і слоўнікі",
   skazyModeDeep: "Глыбокі аналіз з БНК",
+  skazyModeMenuLabel: "Абраць рэжым праверкі ШІ",
   skazyDeepHint:
     "Падбірае ключавыя словы, шукае жывыя прыклады і спалучэнні ў БНК і дапамагае зрабіць тэкст больш натуральным.",
   skazyCorpusUnavailable:
