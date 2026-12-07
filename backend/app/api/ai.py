@@ -103,6 +103,8 @@ async def ai_analyze(request: Request, body: AiRequest):
         return await request.app.state.analyzer.analyze(
             key,
             client_ip(request),
+            lemma=body.lemma,
+            pos=body.pos,
             referral_code=request.cookies.get(REF_COOKIE),
             tg_user=telegram_user_from_request(request),
             visitor_id=_visitor_id(request),

@@ -292,10 +292,20 @@ def _parse_single_example(item: dict) -> CorpusExample | None:
         author = joined or None
 
     title = _clean_text(first_sub.get("title"))
-    if title and author and title.startswith(f"{author}."):
-        stripped_title = title[len(author) + 1 :].strip()
-        if stripped_title:
-            title = stripped_title
+    if title and author:
+        if title.startswith(f"{author}."):
+            stripped_title = title[len(author) + 1 :].strip()
+            if stripped_title:
+                title = stripped_title
+        else:
+            author_parts = author.split()
+            if len(author_parts) == 2:
+                reversed_author = f"{author_parts[1]} {author_parts[0]}"
+                if title.startswith(f"{reversed_author}."):
+                    stripped_title = title[len(reversed_author) + 1 :].strip()
+                    if stripped_title:
+                        title = stripped_title
+                        author = reversed_author
 
     year = _clean_text(first_sub.get("publicationTime")) or _clean_text(
         first_sub.get("creationTime")

@@ -119,6 +119,29 @@ async def test_corpus_endpoint_parses_caches_and_highlights(make_client, db):
                 "total_count": 42,
                 "sentences": [
                     make_sentence_item(101, subcorpus="teksty"),
+                    {
+                        **make_sentence_item(
+                            103,
+                            subcorpus="teksty",
+                            author="Колас Якуб",
+                            title="Могілкі",
+                            words=[
+                                {"word": "Пра", "tail": " "},
+                                {"word": "ровар", "tail": ".", "requestedWord": True},
+                            ],
+                        ),
+                        "doc": {
+                            "subcorpus": "teksty",
+                            "styleGenres": ["мастацкі/проза"],
+                            "subtexts": [
+                                {
+                                    "authors": ["Колас Якуб"],
+                                    "title": "Якуб Колас. Могілкі",
+                                    "publicationTime": "2008",
+                                }
+                            ],
+                        },
+                    },
                     make_sentence_item(
                         102,
                         subcorpus="sajty",
@@ -147,7 +170,7 @@ async def test_corpus_endpoint_parses_caches_and_highlights(make_client, db):
     assert body["total_count"] == 42
     assert body["cached"] is False
     assert [s["id"] for s in body["subcorpuses"]] == ["teksty", "sajty"]
-    assert len(body["examples"]) == 2
+    assert len(body["examples"]) == 3
     assert body["examples"][0]["tokens"] == [
         {"text": "Еду на ", "matched": False},
         {"text": "ровары", "matched": True},
@@ -155,7 +178,9 @@ async def test_corpus_endpoint_parses_caches_and_highlights(make_client, db):
     ]
     assert body["examples"][0]["author"] == "Янка Брыль"
     assert body["examples"][0]["title"] == "Над фотаздымкам"
-    assert body["examples"][1]["source_link"] == "https://example.by/news"
+    assert body["examples"][1]["author"] == "Якуб Колас"
+    assert body["examples"][1]["title"] == "Могілкі"
+    assert body["examples"][2]["source_link"] == "https://example.by/news"
     assert "bnkorpus.info/korpus.html#search:" in body["deep_link"]
     assert len(fake.search_calls) == 1
 

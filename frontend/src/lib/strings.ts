@@ -229,6 +229,8 @@ export const t = {
   skazyRevertFix: "Вярнуць",
   skazyNoEdits: "Змен не спатрэбілася — тэкст выглядае добра.",
   corpusTitle: "Прыклады з корпуса (БНК)",
+  corpusMoreTrigger: "+ прыклады з корпуса (БНК)",
+  corpusCollapse: "Згарнуць",
   corpusClose: "Схаваць прыклады",
   corpusLoading: "Шукаем прыклады ў БНК…",
   corpusStagePreparing: "Рыхтуем запыт да БНК…",
@@ -239,7 +241,8 @@ export const t = {
   corpusEmpty: "У выбраных падкорпусах БНК прыкладаў не знойдзена.",
   corpusMore: "Больш у БНК ↗",
   corpusSearchDirect: "Шукаць на bnkorpus.info ↗",
-  corpusHitsLabel: (n: number) => `Знойдзена ў БНК: ${n.toLocaleString("be-BY")}`,
+  corpusHitsLabel: (n: number) =>
+    `Знойдзена ў БНК: ${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u00a0")}`,
   corpusAttribution: "Крыніца: Беларускі нацыянальны корпус (bnkorpus.info)",
   theme: {
     label: "Тэма афармлення",

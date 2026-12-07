@@ -87,12 +87,19 @@ export function suggestWords(
   return request(`/api/suggest?${new URLSearchParams({ q, mode })}`, { signal });
 }
 
-export function aiAnalyze(q: string, signal?: AbortSignal): Promise<AiResponse> {
+export function aiAnalyze(
+  q: string,
+  options?: { lemma?: string | null; pos?: string | null; signal?: AbortSignal },
+): Promise<AiResponse> {
   return request("/api/ai-analyze", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ q }),
-    signal,
+    body: JSON.stringify({
+      q,
+      ...(options?.lemma ? { lemma: options.lemma } : {}),
+      ...(options?.pos ? { pos: options.pos } : {}),
+    }),
+    signal: options?.signal,
   });
 }
 

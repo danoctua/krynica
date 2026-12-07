@@ -130,6 +130,8 @@ class Alternative(BaseModel):
 
 class AiRequest(BaseModel):
     q: str = Field(max_length=200)
+    lemma: str | None = Field(default=None, max_length=200)
+    pos: str | None = Field(default=None, max_length=32)
 
 
 class AuthUser(BaseModel):

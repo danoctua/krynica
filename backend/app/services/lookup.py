@@ -1,6 +1,7 @@
 """The deterministic dictionary check (ARCHITECTURE §7, steps 1-8)."""
 
 import re
+import unicodedata
 from collections.abc import Iterable
 from urllib.parse import quote
 
@@ -627,10 +628,28 @@ async def verify_word(
 
 
 async def verified_slouniki_context(
-    session: AsyncSession, key: str
+    session: AsyncSession,
+    key: str,
+    *,
+    lemma: str | None = None,
+    pos: str | None = None,
 ) -> tuple[str | None, list[str]]:
     """Return (first ЭСБМ etymology, deduped ТСБЛМ-2022 usage examples[:5]) for `key`."""
     matches, _ = await find_lemmas(session, key)
+    if pos:
+        pos_clean = pos.strip().lower()
+        pos_matches = [pair for pair in matches if (pair[0].pos or "").lower() == pos_clean]
+        if pos_matches:
+            matches = pos_matches
+    if lemma:
+        lemma_clean = unicodedata.normalize("NFC", lemma).strip().lower()
+        lemma_matches = [
+            pair
+            for pair in matches
+            if unicodedata.normalize("NFC", pair[0].lemma_display).strip().lower() == lemma_clean
+        ]
+        if lemma_matches:
+            matches = lemma_matches
     etymology: str | None = None
     examples: list[str] = []
     for lemma_row, _ in matches:

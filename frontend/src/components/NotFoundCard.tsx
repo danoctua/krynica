@@ -40,15 +40,20 @@ export function NotFoundCard({
         </div>
         {actions}
       </div>
-      <div className="contents md:flex md:min-w-0 md:flex-col md:gap-6">
+      <div className="contents md:flex md:min-w-0 md:flex-col md:gap-7">
         {suggestions.length > 0 && (
           <div className="order-5">
             <Suggestions items={suggestions} />
           </div>
         )}
-        <div className="order-6 border-t border-line pt-4 md:border-t-0 md:pt-0">
+        <motion.section
+          variants={item}
+          data-testid="examples-section"
+          className="order-6 flex flex-col gap-2.5 border-t border-line pt-4 md:border-t-0 md:pt-0"
+        >
+          <h2 className="text-sm font-medium text-muted">{t.aiExamples}</h2>
           <CorpusExamples key={word} query={word} />
-        </div>
+        </motion.section>
       </div>
     </motion.article>
   );
