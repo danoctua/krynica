@@ -1,6 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -27,6 +28,28 @@ import { ChevronIcon, CloseIcon, SparkleIcon } from "./icons";
 const MAX_CHARS = 4096;
 const CHARS_PER_CREDIT = 200;
 const POPUP_WIDTH = 340;
+const AI_STAGES = [900, 2800, 6000] as const;
+
+function useElapsed(active: boolean, thresholds: readonly number[]): number {
+  const [passed, setPassed] = useState(0);
+  useEffect(() => {
+    if (!active) return;
+    const timers = thresholds.map((ms) => setTimeout(() => setPassed(ms), ms));
+    return () => {
+      timers.forEach(clearTimeout);
+      setPassed(0);
+    };
+  }, [active, thresholds]);
+  return active ? passed : 0;
+}
+
+function aiStageText(mode: TextAiMode, elapsed: number): string {
+  const stages = mode === "deep" ? t.skazyAiStagesDeep : t.skazyAiStagesSimple;
+  if (elapsed >= 6000) return stages[3];
+  if (elapsed >= 2800) return stages[2];
+  if (elapsed >= 900) return stages[1];
+  return stages[0];
+}
 
 const STATUS_LABEL: Record<Exclude<TextStatus, "ok">, string> = {
   russian: "Рускае слова",
@@ -80,6 +103,7 @@ type AnchorPos = { left: number; top: number; placement: "below" | "above" };
 export function SkazyChecker({ initialStandard = "official" }: { initialStandard?: Standard }) {
   const queryClient = useQueryClient();
   const credits = useCredits();
+  const reduced = useReducedMotion();
 
   const [text, setText] = useState("");
   const [standard, setStandard] = useState<Standard>(initialStandard);
@@ -221,6 +245,8 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
   const aiCounted = credits?.enabled === true;
   const noCredits = aiCounted && credits.remaining < aiCost;
   const busy = scanMut.isPending || aiMut.isPending;
+  const pendingAiMode = aiMut.variables?.mode ?? aiMode;
+  const aiElapsed = useElapsed(aiMut.isPending, AI_STAGES);
 
   function returnToEdit() {
     setText(currentText);
@@ -510,9 +536,36 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
           </div>
         </div>
 
-        {/* Body: textarea in edit mode, clickable tokens in review mode */}
-        <div className="min-w-0 px-4 py-4 md:px-6 md:py-5">
-          {!inReview && (
+        {/* Body: textarea in edit mode, skeleton while AI works, clickable tokens in review mode */}
+        <div aria-busy={aiMut.isPending} className="min-w-0 px-4 py-4 md:px-6 md:py-5">
+          {aiMut.isPending && (
+            <div
+              data-testid="skazy-ai-loader"
+              className="flex min-h-[180px] flex-col justify-between gap-5 md:min-h-[220px]"
+            >
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center gap-2 text-base font-medium text-ink">
+                  <motion.span
+                    className="text-rust"
+                    animate={reduced ? { opacity: 1 } : { opacity: [1, 0.35, 1] }}
+                    transition={reduced ? { duration: 0.2 } : { duration: 1.4, repeat: Infinity }}
+                  >
+                    <SparkleIcon size={18} />
+                  </motion.span>
+                  <p role="status">{aiStageText(pendingAiMode, aiElapsed)}</p>
+                </div>
+                <div className="flex flex-col gap-2.5">
+                  <span className="skeleton h-4 w-11/12" />
+                  <span className="skeleton h-4 w-full" />
+                  <span className="skeleton h-4 w-4/5" />
+                  <span className="skeleton h-4 w-5/6" />
+                  <span className="skeleton h-4 w-2/3" />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {!inReview && !aiMut.isPending && (
             <textarea
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -524,7 +577,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
             />
           )}
 
-          {aiResult && (
+          {aiResult && !aiMut.isPending && (
             <div className="flex min-w-0 flex-col gap-3">
               {aiResult.edits_count === 0 ? (
                 <p className="text-sm text-yes-fg">{t.skazyNoEdits}</p>
@@ -586,7 +639,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
             </div>
           )}
 
-          {scanResult && !aiResult && (
+          {scanResult && !aiResult && !aiMut.isPending && (
             <div className="flex min-w-0 flex-col gap-3">
               <p className="text-sm text-muted">
                 {scanResult.summary.flagged > 0
@@ -692,10 +745,22 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                           : "hover:brightness-110"
                     }`}
                   >
-                    <SparkleIcon size={16} />
+                    <motion.span
+                      className="inline-flex"
+                      animate={
+                        aiMut.isPending && !reduced ? { opacity: [1, 0.35, 1] } : { opacity: 1 }
+                      }
+                      transition={
+                        aiMut.isPending && !reduced
+                          ? { duration: 1.4, repeat: Infinity }
+                          : { duration: 0.2 }
+                      }
+                    >
+                      <SparkleIcon size={16} />
+                    </motion.span>
                     <span>
                       {aiMut.isPending
-                        ? "…"
+                        ? t.skazyAiLoading
                         : trimmed
                           ? `${t.skazyAskAi} · ${aiCost}${aiMode === "deep" ? "★" : ""}`
                           : aiMode === "deep"
