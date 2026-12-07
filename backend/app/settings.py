@@ -19,7 +19,7 @@ class Settings(DatabaseSettings):
     # Local testing only: answer AI requests with canned data instead of calling Gemini.
     gemini_fake: bool = False
     gemini_fake_delay_ms: int = 0
-    prompt_version: str = "v5"
+    prompt_version: str = "v6"
     # Uncached AI breakdowns per visitor per week (Monday 00:00 UTC). Stored answers are free.
     ai_credits_per_week: int = 10
     ai_ip_credits_per_week: int = 40
@@ -44,6 +44,14 @@ class Settings(DatabaseSettings):
     public_site_url: str = ""
     stars_per_credit: int = 3
     admin_telegram_ids: str = ""
+
+    bnkorpus_base_url: str = "https://bnkorpus.info"
+    bnkorpus_timeout: float = 6.0
+    bnkorpus_enabled: bool = True
+    bnkorpus_cache_ttl_found_days: int = 30
+    bnkorpus_cache_ttl_empty_days: int = 7
+    bnkorpus_max_concurrency: int = 3
+    bnkorpus_user_agent: str = "Krynica/1.0 (+https://krynica.essentis.xyz)"
 
     @property
     def site_url(self) -> str:

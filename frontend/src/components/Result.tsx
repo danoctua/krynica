@@ -43,25 +43,6 @@ export function Result({
     null,
   );
   const cached = data.ai_cached !== null;
-
-  // Lives inside the primary verdict block on both desktop and mobile (above sources on mobile).
-  const actions = (
-    <div className="order-4 flex flex-col gap-3 pt-1" data-testid="ai-action">
-      <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-        <ShareButton word={data.key} mode={mode} />
-        {!aiOpen && <AiTrigger onClick={() => setAiOpen(true)} cached={cached} />}
-      </div>
-      {aiOpen && (
-        <AiPanel
-          word={data.key}
-          mode={mode}
-          expectCached={cached}
-          onClose={() => setAiOpen(false)}
-        />
-      )}
-    </div>
-  );
-
   const found = data.be.length > 0 || data.ru !== null;
   const visible = visibleLemmas(data.be, mode);
   const fallbackIdx = defaultTabIndex(visible, data.key, mode);
@@ -71,14 +52,44 @@ export function Result({
       : fallbackIdx;
   const activeIdx = Math.min(rawIdx, Math.max(0, visible.length - 1));
   const activeBe = visible[activeIdx];
-  const lemmaTabs =
-    visible.length > 1
-      ? {
-          items: visible,
-          activeIndex: activeIdx,
-          onSelect: (index: number) => setSelection({ key: data.key, mode, index }),
-        }
-      : undefined;
+  const hasMultipleLemmas = visible.length > 1;
+  const selectedLemma = hasMultipleLemmas ? (activeBe?.lemma ?? null) : null;
+  const selectedPos = hasMultipleLemmas ? (activeBe?.pos ?? null) : null;
+  const lemmaTabs = hasMultipleLemmas
+    ? {
+        items: visible,
+        activeIndex: activeIdx,
+        onSelect: (index: number) => {
+          setSelection({ key: data.key, mode, index });
+          setAiOpen(false);
+        },
+      }
+    : undefined;
+
+  // Lives inside the primary verdict block on both desktop and mobile (above sources on mobile).
+  const actions = (
+    <div className="order-4 flex flex-col gap-3 pt-1" data-testid="ai-action">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <ShareButton word={data.key} mode={mode} />
+        {!aiOpen && (
+          <AiTrigger
+            onClick={() => setAiOpen(true)}
+            cached={hasMultipleLemmas ? false : cached}
+          />
+        )}
+      </div>
+      {aiOpen && (
+        <AiPanel
+          word={data.key}
+          mode={mode}
+          lemma={selectedLemma}
+          pos={selectedPos}
+          expectCached={hasMultipleLemmas ? false : cached}
+          onClose={() => setAiOpen(false)}
+        />
+      )}
+    </div>
+  );
 
   return (
     <div className="flex flex-col gap-5">

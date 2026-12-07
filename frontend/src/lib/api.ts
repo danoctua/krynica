@@ -4,6 +4,7 @@ import type {
   AiResponse,
   AutocompleteResponse,
   CheckResponse,
+  CorpusResponse,
   Credits,
   InvoiceResponse,
   Mode,
@@ -13,6 +14,7 @@ import type {
   Standard,
   TelegramGrant,
   TelegramLoginPayload,
+  TextAiMode,
   TextAiResponse,
   TextScanResponse,
   WordOfDay,
@@ -73,6 +75,10 @@ export function checkWord(q: string, mode: Mode, init: RequestInit = {}): Promis
   return request(`/api/check?${new URLSearchParams({ q, mode })}`, init);
 }
 
+export function getCorpusExamples(q: string, signal?: AbortSignal): Promise<CorpusResponse> {
+  return request(`/api/corpus?${new URLSearchParams({ q })}`, { signal });
+}
+
 export function suggestWords(
   q: string,
   mode: Mode,
@@ -81,12 +87,19 @@ export function suggestWords(
   return request(`/api/suggest?${new URLSearchParams({ q, mode })}`, { signal });
 }
 
-export function aiAnalyze(q: string, signal?: AbortSignal): Promise<AiResponse> {
+export function aiAnalyze(
+  q: string,
+  options?: { lemma?: string | null; pos?: string | null; signal?: AbortSignal },
+): Promise<AiResponse> {
   return request("/api/ai-analyze", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ q }),
-    signal,
+    body: JSON.stringify({
+      q,
+      ...(options?.lemma ? { lemma: options.lemma } : {}),
+      ...(options?.pos ? { pos: options.pos } : {}),
+    }),
+    signal: options?.signal,
   });
 }
 
@@ -221,12 +234,13 @@ export function scanText(
 export function aiCheckText(
   text: string,
   standard: Standard,
+  mode: TextAiMode = "simple",
   signal?: AbortSignal,
 ): Promise<TextAiResponse> {
   return request("/api/ai-check-text", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, standard }),
+    body: JSON.stringify({ text, standard, mode }),
     signal,
   });
 }

@@ -244,9 +244,51 @@ export interface TextAiResponse {
   original: string;
   corrected: string;
   standard: Standard;
+  mode?: TextAiMode;
   segments: DiffSegment[];
   edits_count: number;
   credits: Credits | null;
+  corpus_queries?: CorpusQueryRef[];
+}
+
+export type TextAiMode = "simple" | "deep";
+
+export interface CorpusQueryRef {
+  word: string;
+  total_count: number;
+  deep_link: string;
+}
+
+export interface CorpusToken {
+  text: string;
+  matched: boolean;
+}
+
+export interface CorpusSubcorpus {
+  id: string;
+  label: string;
+}
+
+export interface CorpusExample {
+  tokens: CorpusToken[];
+  text: string;
+  subcorpus: string;
+  subcorpus_label: string;
+  author?: string | null;
+  title?: string | null;
+  year?: string | null;
+  style_genres: string[];
+  source_link?: string | null;
+}
+
+export interface CorpusResponse {
+  query: string;
+  key: string;
+  total_count: number;
+  subcorpuses: CorpusSubcorpus[];
+  examples: CorpusExample[];
+  deep_link: string;
+  cached: boolean;
 }
 
 export interface WordOfDay {

@@ -3,8 +3,10 @@ import json
 from datetime import UTC, datetime, timedelta
 
 from app.services import credits, ratelimit, visitors
-from app.services.ai import FakeClient, prune_stale_cache
+from app.services.ai import FakeClient, _filter_verified_examples, ai_cache_key, prune_stale_cache
+from app.services.corpus import CorpusUnavailable
 from app.sources import SOURCES
+from tests.test_corpus import FakeCorpusClient, make_sentence_item
 
 ANSWER = {
     "evidence_check": "official=no, classical=no, polish loanword",
@@ -612,3 +614,124 @@ async def test_ai_retries_on_unknown_summary_words(make_client, db):
         assert "праўзгорнай" in stub.prompts[1]
     finally:
         await db.execute("UPDATE dataset_meta SET value = $1 WHERE key = 'version'", orig_version)
+
+
+async def test_ai_overview_grounds_prompt_with_corpus_and_degrades_gracefully(make_client):
+    corpus_stub = FakeCorpusClient(
+        by_word={
+            "ровар": {
+                "found_ids": [101],
+                "total_count": 42,
+                "sentences": [make_sentence_item(101, subcorpus="teksty")],
+            }
+        }
+    )
+    ai_answer = json.dumps(
+        {
+            "evidence_check": "official=yes",
+            "likely_origin": "belarusian",
+            "summary": "Звычайнае беларускае слова, сустракаецца ў літаратуры.",
+            "alternatives_official": [],
+            "alternatives_classical": [],
+            "confidence": "high",
+            "examples": ["Еду на ровары."],
+        },
+        ensure_ascii=False,
+    )
+    stub = StubClient(ai_answer)
+    client = make_client(stub, corpus_client=corpus_stub)
+    res = await ask(client, "ровар")
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["examples"] == ["Еду на ровары."]
+    (prompt,) = stub.prompts
+    assert "<corpus>" in prompt
+    assert "total_count=42" in prompt
+    assert "Еду на ровары." in prompt
+
+    # Degrades gracefully when BNK raises CorpusUnavailable.
+    failing_corpus = FakeCorpusClient(fail=CorpusUnavailable())
+    stub2 = StubClient(ai_answer)
+    client2 = make_client(stub2, corpus_client=failing_corpus)
+    res2 = await ask(client2, "снег")
+    assert res2.status_code == 200, res2.text
+    assert "<corpus>" not in stub2.prompts[0]
+
+
+def test_filter_verified_examples_allows_expanded_abbreviations():
+    verified = ["Добрае с.", "З добрага с. пачаць.", "Ехаць на ровары."]
+    returned = [
+        "Добрае слова.",
+        "З добрага слова пачаць.",
+        "Добрае малако.",
+        "Выдуманы сказ.",
+    ]
+    assert _filter_verified_examples(returned, verified) == [
+        "Добрае слова.",
+        "З добрага слова пачаць.",
+    ]
+
+
+def test_ai_cache_key_differentiates_pos_and_stress():
+    assert ai_cache_key("знаць") == "знаць"
+    assert ai_cache_key("знаць", "знаць", "noun") == "знаць|знаць|noun"
+    assert ai_cache_key("знаць", "знаць", "verb") == "знаць|знаць|verb"
+    assert ai_cache_key("мука", "му\u0301ка", "noun") == "мука|му\u0301ка|noun"
+    assert ai_cache_key("мука", "мука\u0301", "noun") == "мука|мука\u0301|noun"
+
+
+async def test_ai_analyze_scopes_cache_and_focus_by_lemma_and_pos(make_client, db):
+    noun_reply = json.dumps(
+        {
+            "evidence_check": "official=yes, noun",
+            "likely_origin": "belarusian",
+            "summary": "Назоўнік: шляхецкае саслоўе.",
+            "alternatives_official": [],
+            "alternatives_classical": [],
+            "confidence": "high",
+        },
+        ensure_ascii=False,
+    )
+    verb_reply = json.dumps(
+        {
+            "evidence_check": "official=yes, verb",
+            "likely_origin": "belarusian",
+            "summary": "Дзеяслоў: ведаць.",
+            "alternatives_official": [],
+            "alternatives_classical": [],
+            "confidence": "high",
+        },
+        ensure_ascii=False,
+    )
+    stub = StubClient(noun_reply, verb_reply)
+    client = make_client(stub, ai_credits_per_week=5)
+
+    res_noun = await client.post(
+        "/api/ai-analyze", json={"q": "знаць", "lemma": "знаць", "pos": "noun"}
+    )
+    assert res_noun.status_code == 200, res_noun.text
+    assert res_noun.json()["key"] == "знаць"
+    assert res_noun.json()["summary"] == "Назоўнік: шляхецкае саслоўе."
+
+    res_verb = await client.post(
+        "/api/ai-analyze", json={"q": "знаць", "lemma": "знаць", "pos": "verb"}
+    )
+    assert res_verb.status_code == 200, res_verb.text
+    assert res_verb.json()["key"] == "знаць"
+    assert res_verb.json()["summary"] == "Дзеяслоў: ведаць."
+
+    assert len(stub.prompts) == 2
+    assert "focus: lemma=знаць; pos=noun" in stub.prompts[0]
+    assert "focus: lemma=знаць; pos=verb" in stub.prompts[1]
+
+    # Repeat call for noun uses its own cached row.
+    res_noun_cached = await client.post(
+        "/api/ai-analyze", json={"q": "знаць", "lemma": "знаць", "pos": "noun"}
+    )
+    assert res_noun_cached.status_code == 200
+    assert res_noun_cached.json()["cached"] is True
+    assert res_noun_cached.json()["summary"] == "Назоўнік: шляхецкае саслоўе."
+    assert len(stub.prompts) == 2
+
+    rows = await db.fetch("SELECT normalized_word FROM ai_cache ORDER BY normalized_word")
+    assert [r["normalized_word"] for r in rows] == ["знаць|знаць|noun", "знаць|знаць|verb"]

@@ -7,6 +7,7 @@ import { t } from "@/lib/strings";
 import type { BeResult, Mode, Standard } from "@/lib/types";
 
 import { BridgeLink } from "./BridgeLink";
+import { CorpusExamples } from "./CorpusExamples";
 import { FormsTable } from "./FormsTable";
 import { card, item } from "./motion";
 import { SourceList } from "./SourceList";
@@ -60,16 +61,6 @@ function DefinitionBlock({
           {definition.text} <span className="text-muted">— {definition.source}</span>
         </p>
       )}
-      {definition.examples && definition.examples.length > 0 && (
-        <ul
-          data-testid="definition-examples"
-          className="flex flex-col gap-0.5 pl-3 text-sm italic leading-relaxed text-muted border-l border-line"
-        >
-          {definition.examples.slice(0, 2).map((example) => (
-            <li key={example}>{example}</li>
-          ))}
-        </ul>
-      )}
     </div>
   );
 }
@@ -103,6 +94,8 @@ export function WordCard({
 }) {
   const Title = primary ? "h1" : "h2";
   const line = subline(result);
+  const corpusQuery = result.matched_form ?? result.key;
+  const localExamples = result.definition?.examples ?? [];
   const standards: Standard[] = mode === "all" ? ["official", "classical"] : [mode];
   const missing = standards.filter(
     (standard) => result[standard].status === "yes" && !result[standard].form_found,
@@ -217,7 +210,29 @@ export function WordCard({
           result={result}
           mode={mode}
         />
-        <div className="order-6 border-t border-line pt-4 md:border-t-0 md:pt-0">
+        <motion.section
+          variants={item}
+          data-testid="examples-section"
+          className="order-6 flex flex-col gap-2.5 border-t border-line pt-4 md:border-t-0 md:pt-0"
+        >
+          <h2 className="text-sm font-medium text-muted">{t.aiExamples}</h2>
+          {localExamples.length > 0 && (
+            <ul
+              data-testid="definition-examples"
+              className="flex flex-col gap-1.5 border-l border-line pl-3 text-sm leading-relaxed text-ink/90"
+            >
+              {localExamples.map((example) => (
+                <li key={example}>{example}</li>
+              ))}
+            </ul>
+          )}
+          <CorpusExamples
+            key={corpusQuery}
+            query={corpusQuery}
+            hasLocalExamples={localExamples.length > 0}
+          />
+        </motion.section>
+        <div className="order-7 border-t border-line pt-4 md:border-t-0 md:pt-0">
           <SourceList result={result} mode={mode} />
         </div>
       </div>

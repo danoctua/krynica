@@ -10,12 +10,14 @@ from app.schemas import (
     AiResponse,
     Credits,
     ReferralRedeemRequest,
+    TextAiRequest,
     TextAiResponse,
     TextScanRequest,
     TextScanResponse,
 )
 from app.services import text_check
 from app.services.ai import AiFailed, AiUnavailable
+from app.services.corpus import CorpusUnavailable
 from app.services.credits import NoCredits
 from app.services.ratelimit import (
     RateLimited,
@@ -101,6 +103,8 @@ async def ai_analyze(request: Request, body: AiRequest):
         return await request.app.state.analyzer.analyze(
             key,
             client_ip(request),
+            lemma=body.lemma,
+            pos=body.pos,
             referral_code=request.cookies.get(REF_COOKIE),
             tg_user=telegram_user_from_request(request),
             visitor_id=_visitor_id(request),
@@ -129,18 +133,22 @@ async def scan_text_route(request: Request, body: TextScanRequest):
 
 
 @router.post("/api/ai-check-text", response_model=TextAiResponse)
-async def ai_check_text(request: Request, body: TextScanRequest):
+async def ai_check_text(request: Request, body: TextAiRequest):
     try:
         result = await text_check.check_text_ai(
             request.app.state.analyzer,
             body.text,
             body.standard,
             client_ip(request),
+            mode=body.mode,
+            corpus=request.app.state.corpus,
             referral_code=request.cookies.get(REF_COOKIE),
             tg_user=telegram_user_from_request(request),
             visitor_id=_visitor_id(request),
         )
         return JSONResponse(result.model_dump(mode="json"), headers={"Cache-Control": "no-store"})
+    except CorpusUnavailable:
+        return error(503, "corpus_unavailable")
     except AiUnavailable:
         return error(503, "ai_unavailable")
     except AiFailed:

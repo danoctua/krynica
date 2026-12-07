@@ -13,6 +13,7 @@ import type {
   DiffSegment,
   EditCategory,
   Standard,
+  TextAiMode,
   TextAiResponse,
   TextScanResponse,
   TextStatus,
@@ -21,7 +22,7 @@ import type {
 
 import { OutOfCreditsPopover } from "./AiCreditsBadge";
 import { useCredits } from "./AiPanel";
-import { CloseIcon, SparkleIcon } from "./icons";
+import { ChevronIcon, CloseIcon, SparkleIcon } from "./icons";
 
 const MAX_CHARS = 4096;
 const CHARS_PER_CREDIT = 200;
@@ -55,6 +56,7 @@ function scanTokenClasses(status: TextStatus, selected: boolean): string {
 
 function errorText(err: Error): string {
   if (err instanceof ApiError) {
+    if (err.status === 503 && err.detail === "corpus_unavailable") return t.skazyCorpusUnavailable;
     if (err.status === 503) return t.aiUnavailable;
     if (err.status === 429 && err.detail === "no_credits") return t.aiNoCredits;
     if (err.status === 429) return t.aiBusyToday;
@@ -81,6 +83,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
 
   const [text, setText] = useState("");
   const [standard, setStandard] = useState<Standard>(initialStandard);
+  const [aiMode, setAiMode] = useState<TextAiMode>("simple");
   const [scanResult, setScanResult] = useState<TextScanResponse | null>(null);
   const [selectedTokenIndex, setSelectedTokenIndex] = useState<number | null>(null);
   const [appliedScanFixes, setAppliedScanFixes] = useState<Record<number, string>>({});
@@ -91,11 +94,13 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
 
   const [anchorPos, setAnchorPos] = useState<AnchorPos | null>(null);
   const [limitOpen, setLimitOpen] = useState(false);
+  const [modeMenuOpen, setModeMenuOpen] = useState(false);
   const [copied, setCopied] = useState(false);
 
   const surfaceRef = useRef<HTMLDivElement>(null);
   const desktopPopupRef = useRef<HTMLDivElement>(null);
   const mobilePopupRef = useRef<HTMLDivElement>(null);
+  const modeMenuRef = useRef<HTMLDivElement>(null);
 
   const inReview = scanResult !== null || aiResult !== null;
   const popupOpen = selectedTokenIndex !== null || selectedSegIndex !== null;
@@ -144,6 +149,24 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
     };
   }, [popupOpen, closePopup]);
 
+  useEffect(() => {
+    if (!modeMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setModeMenuOpen(false);
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as Node | null;
+      if (target && modeMenuRef.current?.contains(target)) return;
+      setModeMenuOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("pointerdown", onPointerDown);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("pointerdown", onPointerDown);
+    };
+  }, [modeMenuOpen]);
+
   const currentText = useMemo(() => {
     if (aiResult) return assembleAiText(aiResult.segments, rolledBack);
     if (scanResult) return assembleScanText(scanResult.tokens, appliedScanFixes);
@@ -172,7 +195,8 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
   });
 
   const aiMut = useMutation({
-    mutationFn: ({ input, std }: { input: string; std: Standard }) => aiCheckText(input, std),
+    mutationFn: ({ input, std, mode }: { input: string; std: Standard; mode: TextAiMode }) =>
+      aiCheckText(input, std, mode),
     onSuccess: (res) => {
       if (res.credits) queryClient.setQueryData(["ai-credits"], res.credits);
       setScanResult(null);
@@ -191,7 +215,9 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
   });
 
   const trimmed = currentText.trim();
-  const aiCost = trimmed ? Math.max(1, Math.ceil(trimmed.length / CHARS_PER_CREDIT)) : 1;
+  const baseAiCost = trimmed ? Math.max(1, Math.ceil(trimmed.length / CHARS_PER_CREDIT)) : 1;
+  const deepAiCost = Math.ceil(baseAiCost * 1.5);
+  const aiCost = aiMode === "deep" ? deepAiCost : baseAiCost;
   const aiCounted = credits?.enabled === true;
   const noCredits = aiCounted && credits.remaining < aiCost;
   const busy = scanMut.isPending || aiMut.isPending;
@@ -210,9 +236,11 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
     scanMut.mutate({ input: currentText, std: standard });
   }
 
-  function runAi() {
-    if (!trimmed || noCredits || busy) return;
-    aiMut.mutate({ input: currentText, std: standard });
+  function runAi(overrideMode?: TextAiMode) {
+    const mode = overrideMode ?? aiMode;
+    const needed = mode === "deep" ? deepAiCost : baseAiCost;
+    if (!trimmed || (aiCounted && credits.remaining < needed) || busy) return;
+    aiMut.mutate({ input: currentText, std: standard, mode });
   }
 
   function copyCurrent() {
@@ -538,6 +566,23 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                   );
                 })}
               </p>
+              {aiResult.corpus_queries && aiResult.corpus_queries.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5 border-t border-line pt-3 text-xs">
+                  <span className="text-muted">{t.skazyCorpusChecked}</span>
+                  {aiResult.corpus_queries.map((q) => (
+                    <a
+                      key={q.word}
+                      href={q.deep_link}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded border border-line bg-paper/70 px-2 py-0.5 text-ink hover:border-rust hover:text-rust"
+                    >
+                      <span>{q.word}</span>
+                      <span className="text-muted">({q.total_count})</span>
+                    </a>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
@@ -602,39 +647,143 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
             <span className="hidden text-xs text-muted sm:inline">
               Слоўнікавая праверка працуе без ліміту ШІ
             </span>
-            <div className="flex w-full items-center justify-end gap-2.5 sm:w-auto">
+            <div className="flex w-full flex-wrap items-center justify-end gap-2.5 sm:w-auto sm:flex-nowrap">
               <button
                 type="button"
                 disabled={!trimmed || busy}
                 onClick={runScan}
-                className="inline-flex h-11 flex-1 items-center justify-center rounded-control border border-line-strong bg-paper px-4 text-sm font-medium text-ink hover:bg-line disabled:text-ink/70 disabled:opacity-60 sm:flex-initial"
+                className="inline-flex h-11 min-w-[140px] flex-1 items-center justify-center rounded-control border border-line-strong bg-paper px-4 text-sm font-medium text-ink hover:bg-line disabled:text-ink/70 disabled:opacity-60 sm:min-w-0 sm:flex-initial"
               >
                 {scanMut.isPending ? t.skazyScanning : t.skazyScan}
               </button>
-              <div className="relative inline-flex flex-1 sm:flex-initial">
-                <button
-                  type="button"
-                  data-credits-trigger={noCredits ? "true" : undefined}
-                  disabled={!trimmed || busy}
-                  aria-disabled={(trimmed && !busy && noCredits) || undefined}
-                  aria-expanded={noCredits ? limitOpen : undefined}
-                  title={noCredits ? t.aiNoCredits : undefined}
-                  onClick={() => {
-                    if (noCredits) {
-                      setLimitOpen((prev) => !prev);
-                      return;
-                    }
-                    runAi();
-                  }}
-                  className={`inline-flex h-11 w-full items-center justify-center gap-2 whitespace-nowrap rounded-control border px-4 text-sm font-medium disabled:border-line-strong disabled:bg-paper disabled:text-ink/70 disabled:opacity-60 disabled:hover:brightness-100 sm:w-auto ${
-                    noCredits
-                      ? "cursor-not-allowed border-line-strong bg-paper text-muted"
-                      : "border-ai-border bg-ai-bg text-ai-fg hover:brightness-110"
+              <div
+                ref={modeMenuRef}
+                className="relative inline-flex min-w-[220px] flex-1 sm:min-w-0 sm:flex-initial"
+              >
+                <div
+                  className={`inline-flex h-11 w-full overflow-hidden rounded-control border sm:w-auto ${
+                    !trimmed || busy
+                      ? "border-line-strong bg-paper text-ink/70 opacity-60"
+                      : noCredits
+                        ? "border-line-strong bg-paper text-muted"
+                        : "border-ai-border bg-ai-bg text-ai-fg"
                   }`}
                 >
-                  <SparkleIcon size={16} />
-                  {aiMut.isPending ? "…" : trimmed ? `${t.skazyAskAi} · ${aiCost}` : t.skazyAskAi}
-                </button>
+                  <button
+                    type="button"
+                    data-credits-trigger={noCredits ? "true" : undefined}
+                    disabled={!trimmed || busy}
+                    aria-disabled={(trimmed && !busy && noCredits) || undefined}
+                    aria-expanded={noCredits ? limitOpen : undefined}
+                    title={noCredits ? t.aiNoCredits : undefined}
+                    onClick={() => {
+                      setModeMenuOpen(false);
+                      if (noCredits) {
+                        setLimitOpen((prev) => !prev);
+                        return;
+                      }
+                      runAi();
+                    }}
+                    className={`inline-flex flex-1 items-center justify-center gap-2 whitespace-nowrap px-4 text-sm font-medium transition-colors ${
+                      !trimmed || busy
+                        ? ""
+                        : noCredits
+                          ? "cursor-not-allowed"
+                          : "hover:brightness-110"
+                    }`}
+                  >
+                    <SparkleIcon size={16} />
+                    <span>
+                      {aiMut.isPending
+                        ? "…"
+                        : trimmed
+                          ? `${t.skazyAskAi} · ${aiCost}${aiMode === "deep" ? "★" : ""}`
+                          : aiMode === "deep"
+                            ? `${t.skazyAskAi} ★`
+                            : t.skazyAskAi}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-haspopup="menu"
+                    aria-expanded={modeMenuOpen}
+                    aria-label={t.skazyModeMenuLabel}
+                    disabled={busy}
+                    onClick={() => {
+                      setLimitOpen(false);
+                      setModeMenuOpen((prev) => !prev);
+                    }}
+                    className={`inline-flex w-10 shrink-0 items-center justify-center border-l transition-colors ${
+                      !trimmed || busy
+                        ? "border-line-strong"
+                        : noCredits
+                          ? "border-line-strong hover:bg-raised"
+                          : "border-ai-border hover:brightness-110"
+                    }`}
+                  >
+                    <ChevronIcon
+                      size={15}
+                      className={`transition-transform ${modeMenuOpen ? "-rotate-90" : "rotate-90"}`}
+                    />
+                  </button>
+                </div>
+
+                {modeMenuOpen && (
+                  <div
+                    role="menu"
+                    aria-label={t.skazyModeMenuLabel}
+                    className="absolute right-0 bottom-full z-40 mb-2 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-card border border-line-strong bg-paper p-1.5 shadow-xl"
+                  >
+                    {(
+                      [
+                        {
+                          id: "simple" as const,
+                          title: t.skazyModeSimple,
+                          cost: String(baseAiCost),
+                          hint: t.skazySimpleHint,
+                        },
+                        {
+                          id: "deep" as const,
+                          title: t.skazyModeDeep,
+                          cost: `${deepAiCost}★`,
+                          hint: t.skazyDeepHint,
+                        },
+                      ]
+                    ).map((opt) => {
+                      const active = aiMode === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={active}
+                          onClick={() => {
+                            setAiMode(opt.id);
+                            setModeMenuOpen(false);
+                          }}
+                          className={`flex flex-col gap-0.5 rounded-control px-3 py-2 text-left transition-colors ${
+                            active ? "bg-raised text-ink" : "text-ink/90 hover:bg-raised/60"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 text-sm font-medium">
+                            <span className="flex items-center gap-1.5">
+                              <span
+                                aria-hidden="true"
+                                className={`inline-block size-1.5 rounded-full ${
+                                  active ? "bg-rust" : "bg-transparent"
+                                }`}
+                              />
+                              {opt.title}
+                            </span>
+                            <span className="text-xs text-muted tabular-nums">{opt.cost}</span>
+                          </div>
+                          <span className="pl-3 text-xs leading-snug text-muted">{opt.hint}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+
                 {noCredits && credits && (
                   <OutOfCreditsPopover
                     open={limitOpen}
@@ -687,8 +836,25 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
       )}
 
       {aiMut.error && (
-        <div role="alert" className="rounded-control border border-no-border bg-no-bg p-3 text-sm text-no-fg">
-          {errorText(aiMut.error)}
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-control border border-no-border bg-no-bg p-3 text-sm text-no-fg"
+        >
+          <span>{errorText(aiMut.error)}</span>
+          {aiMode === "deep" &&
+            aiMut.error instanceof ApiError &&
+            aiMut.error.detail === "corpus_unavailable" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAiMode("simple");
+                  runAi("simple");
+                }}
+                className="font-medium underline underline-offset-4 hover:opacity-85"
+              >
+                {t.skazyModeSimple} ({baseAiCost})
+              </button>
+            )}
         </div>
       )}
     </div>

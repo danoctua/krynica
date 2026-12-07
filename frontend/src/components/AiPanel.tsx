@@ -129,11 +129,15 @@ function formatAiCopy(word: string, mode: Mode, answer: AiResponse): string {
 export function AiPanel({
   word,
   mode = "official",
+  lemma,
+  pos,
   expectCached,
   onClose,
 }: {
   word: string;
   mode?: Mode;
+  lemma?: string | null;
+  pos?: string | null;
   /** The check already reported a stored answer, so it should arrive without a loader. */
   expectCached: boolean;
   onClose: () => void;
@@ -147,10 +151,10 @@ export function AiPanel({
     return () => clearTimeout(timer);
   }, [copied]);
   const query = useQuery({
-    queryKey: ["ai", word],
+    queryKey: ["ai", word, lemma ?? null, pos ?? null],
     queryFn: async ({ signal }) => {
       try {
-        const answer = await aiAnalyze(word, signal);
+        const answer = await aiAnalyze(word, { lemma, pos, signal });
         if (answer.credits) client.setQueryData(CREDITS_KEY, answer.credits);
         return answer;
       } catch (error) {

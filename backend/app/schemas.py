@@ -130,6 +130,8 @@ class Alternative(BaseModel):
 
 class AiRequest(BaseModel):
     q: str = Field(max_length=200)
+    lemma: str | None = Field(default=None, max_length=200)
+    pos: str | None = Field(default=None, max_length=32)
 
 
 class AuthUser(BaseModel):
@@ -225,9 +227,16 @@ EditCategory = Literal[
 ]
 
 
+TextAiMode = Literal["simple", "deep"]
+
+
 class TextScanRequest(BaseModel):
     text: str = Field(min_length=1, max_length=4096)
     standard: Standard = "official"
+
+
+class TextAiRequest(TextScanRequest):
+    mode: TextAiMode = "simple"
 
 
 class TextToken(BaseModel):
@@ -261,13 +270,21 @@ class DiffSegment(BaseModel):
     verified: bool | None = None
 
 
+class CorpusQueryRef(BaseModel):
+    word: str
+    total_count: int
+    deep_link: str
+
+
 class TextAiResponse(BaseModel):
     original: str
     corrected: str
     standard: Standard
+    mode: TextAiMode = "simple"
     segments: list[DiffSegment]
     edits_count: int
     credits: Credits | None = None
+    corpus_queries: list[CorpusQueryRef] = []
 
 
 class ReferralRedeemRequest(BaseModel):
@@ -363,3 +380,40 @@ class Popular(BaseModel):
 
 class HitRequest(BaseModel):
     q: str = Field(max_length=200)
+
+
+class CorpusToken(BaseModel):
+    text: str
+    matched: bool = False
+
+
+class CorpusSubcorpus(BaseModel):
+    id: str
+    label: str
+
+
+class CorpusExample(BaseModel):
+    tokens: list[CorpusToken]
+    text: str
+    subcorpus: str
+    subcorpus_label: str
+    author: str | None = None
+    title: str | None = None
+    year: str | None = None
+    style_genres: list[str] = []
+    source_link: str | None = None
+
+
+class CorpusCluster(BaseModel):
+    phrase: str
+    count: int
+
+
+class CorpusResponse(BaseModel):
+    query: str
+    key: str
+    total_count: int
+    subcorpuses: list[CorpusSubcorpus] = []
+    examples: list[CorpusExample] = []
+    deep_link: str
+    cached: bool = False
