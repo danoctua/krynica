@@ -186,3 +186,15 @@ class StarPayment(Base):
         TIMESTAMP(timezone=True), server_default=func.now()
     )
     paid_at: Mapped[datetime | None] = mapped_column(TIMESTAMP(timezone=True), nullable=True)
+
+
+class CorpusCache(Base):
+    __tablename__ = "corpus_cache"
+    normalized_word: Mapped[str] = mapped_column(primary_key=True)
+    subcorpuses_key: Mapped[str] = mapped_column(primary_key=True)
+    found: Mapped[bool] = mapped_column(default=False)
+    response_json: Mapped[dict] = mapped_column(JSONB)
+    fetched_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP(timezone=True), server_default=func.now()
+    )
+    expires_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True))

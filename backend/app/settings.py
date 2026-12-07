@@ -45,6 +45,14 @@ class Settings(DatabaseSettings):
     stars_per_credit: int = 3
     admin_telegram_ids: str = ""
 
+    bnkorpus_base_url: str = "https://bnkorpus.info"
+    bnkorpus_timeout: float = 6.0
+    bnkorpus_enabled: bool = True
+    bnkorpus_cache_ttl_found_days: int = 30
+    bnkorpus_cache_ttl_empty_days: int = 7
+    bnkorpus_max_concurrency: int = 3
+    bnkorpus_user_agent: str = "Krynica/1.0 (+https://krynica.essentis.xyz)"
+
     @property
     def site_url(self) -> str:
         if self.public_site_url.strip():

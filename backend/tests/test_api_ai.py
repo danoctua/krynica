@@ -4,7 +4,9 @@ from datetime import UTC, datetime, timedelta
 
 from app.services import credits, ratelimit, visitors
 from app.services.ai import FakeClient, prune_stale_cache
+from app.services.corpus import CorpusUnavailable
 from app.sources import SOURCES
+from tests.test_corpus import FakeCorpusClient, make_sentence_item
 
 ANSWER = {
     "evidence_check": "official=no, classical=no, polish loanword",
@@ -612,3 +614,45 @@ async def test_ai_retries_on_unknown_summary_words(make_client, db):
         assert "праўзгорнай" in stub.prompts[1]
     finally:
         await db.execute("UPDATE dataset_meta SET value = $1 WHERE key = 'version'", orig_version)
+
+
+async def test_ai_overview_grounds_prompt_with_corpus_and_degrades_gracefully(make_client):
+    corpus_stub = FakeCorpusClient(
+        by_word={
+            "ровар": {
+                "found_ids": [101],
+                "total_count": 42,
+                "sentences": [make_sentence_item(101, subcorpus="teksty")],
+            }
+        }
+    )
+    ai_answer = json.dumps(
+        {
+            "evidence_check": "official=yes",
+            "likely_origin": "belarusian",
+            "summary": "Звычайнае беларускае слова, сустракаецца ў літаратуры.",
+            "alternatives_official": [],
+            "alternatives_classical": [],
+            "confidence": "high",
+            "examples": ["Еду на ровары."],
+        },
+        ensure_ascii=False,
+    )
+    stub = StubClient(ai_answer)
+    client = make_client(stub, corpus_client=corpus_stub)
+    res = await ask(client, "ровар")
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["examples"] == ["Еду на ровары."]
+    (prompt,) = stub.prompts
+    assert "<corpus>" in prompt
+    assert "total_count=42" in prompt
+    assert "Еду на ровары." in prompt
+
+    # Degrades gracefully when BNK raises CorpusUnavailable.
+    failing_corpus = FakeCorpusClient(fail=CorpusUnavailable())
+    stub2 = StubClient(ai_answer)
+    client2 = make_client(stub2, corpus_client=failing_corpus)
+    res2 = await ask(client2, "снег")
+    assert res2.status_code == 200, res2.text
+    assert "<corpus>" not in stub2.prompts[0]

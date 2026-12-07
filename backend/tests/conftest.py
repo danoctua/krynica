@@ -65,6 +65,7 @@ def make_settings(database: str, **overrides) -> Settings:
         "ai_global_per_day": 500,
         "http_cache_enabled": False,
         "allowed_origins": "http://localhost:3000",
+        "bnkorpus_enabled": False,
     }
     if "ip_hash_secret" not in overrides:
         values["ip_hash_secret"] = _require_env("IP_HASH_SECRET")
@@ -76,16 +77,19 @@ async def make_client(database, db):
     """Build an API client with chosen settings and AI client."""
     opened = []
     await db.execute(
-        "TRUNCATE ai_cache, ai_rate, ai_credits, word_of_day, search_hits, hidden_words, "
-        "referral_codes, telegram_grants, users, credit_events, star_payments"
+        "TRUNCATE ai_cache, ai_rate, ai_credits, corpus_cache, word_of_day, search_hits, "
+        "hidden_words, referral_codes, telegram_grants, users, credit_events, star_payments"
     )
 
     def factory(
-        ai_client=None, ip="127.0.0.1", telegram_bot=None, **overrides
+        ai_client=None, ip="127.0.0.1", telegram_bot=None, corpus_client=None, **overrides
     ) -> httpx.AsyncClient:
         """`ip` is the visitor's address as the API sees it."""
         app = create_app(
-            make_settings(database, **overrides), ai_client=ai_client, telegram_bot=telegram_bot
+            make_settings(database, **overrides),
+            ai_client=ai_client,
+            telegram_bot=telegram_bot,
+            corpus_client=corpus_client,
         )
         transport = httpx.ASGITransport(app=app, client=(ip, 50000))
         client = httpx.AsyncClient(transport=transport, base_url="http://test")

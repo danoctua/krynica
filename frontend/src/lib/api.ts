@@ -4,6 +4,7 @@ import type {
   AiResponse,
   AutocompleteResponse,
   CheckResponse,
+  CorpusResponse,
   Credits,
   InvoiceResponse,
   Mode,
@@ -13,6 +14,7 @@ import type {
   Standard,
   TelegramGrant,
   TelegramLoginPayload,
+  TextAiMode,
   TextAiResponse,
   TextScanResponse,
   WordOfDay,
@@ -71,6 +73,10 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
 
 export function checkWord(q: string, mode: Mode, init: RequestInit = {}): Promise<CheckResponse> {
   return request(`/api/check?${new URLSearchParams({ q, mode })}`, init);
+}
+
+export function getCorpusExamples(q: string, signal?: AbortSignal): Promise<CorpusResponse> {
+  return request(`/api/corpus?${new URLSearchParams({ q })}`, { signal });
 }
 
 export function suggestWords(
@@ -221,12 +227,13 @@ export function scanText(
 export function aiCheckText(
   text: string,
   standard: Standard,
+  mode: TextAiMode = "simple",
   signal?: AbortSignal,
 ): Promise<TextAiResponse> {
   return request("/api/ai-check-text", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text, standard }),
+    body: JSON.stringify({ text, standard, mode }),
     signal,
   });
 }

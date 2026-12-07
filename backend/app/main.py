@@ -8,11 +8,12 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
 from app import logs
-from app.api import admin, ai, auth, check, health, home, payments
+from app.api import admin, ai, auth, check, corpus, health, home, payments
 from app.core.normalize import InvalidWord
 from app.db import make_engine, make_sessionmaker
 from app.services import ratelimit
 from app.services.ai import AiClient, Analyzer, make_client, prune_stale_cache
+from app.services.corpus import CorpusClient, CorpusService
 from app.services.payments import HttpTelegramBotClient, TelegramBotClient
 from app.settings import Settings, get_settings
 
@@ -25,6 +26,7 @@ def create_app(
     settings: Settings | None = None,
     ai_client: AiClient | None = _DEFAULT,
     telegram_bot: TelegramBotClient | None = None,
+    corpus_client: CorpusClient | None = _DEFAULT,
 ) -> FastAPI:
     settings = settings or get_settings()
     logs.configure()
@@ -37,6 +39,7 @@ def create_app(
             async with sessions() as session:
                 await ratelimit.cleanup(session)
                 await prune_stale_cache(session, settings.effective_prompt_version)
+                await app.state.corpus.prune_expired(session)
         except Exception as error:  # the API still starts; /health reports the database
             log.warning("cleanup skipped: %s", type(error).__name__)
         yield
@@ -46,8 +49,14 @@ def create_app(
     app.state.settings = settings
     app.state.engine = engine
     app.state.sessions = sessions
+    corpus_inst = CorpusService(
+        settings,
+        sessions,
+        None if corpus_client is _DEFAULT else corpus_client,
+    )
+    app.state.corpus = corpus_inst
     client = make_client(settings) if ai_client is _DEFAULT else ai_client
-    app.state.analyzer = Analyzer(settings, sessions, client)
+    app.state.analyzer = Analyzer(settings, sessions, client, corpus=corpus_inst)
     app.state.telegram_bot = telegram_bot or HttpTelegramBotClient()
 
     @app.middleware("http")
@@ -92,6 +101,7 @@ def create_app(
         )
 
     app.include_router(check.router)
+    app.include_router(corpus.router)
     app.include_router(ai.router)
     app.include_router(auth.router)
     app.include_router(payments.router)

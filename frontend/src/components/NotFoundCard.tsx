@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { t } from "@/lib/strings";
 import type { Suggestion } from "@/lib/types";
 
+import { CorpusExamples } from "./CorpusExamples";
 import { card, item } from "./motion";
 import { StatusRow } from "./StatusRow";
 import { Suggestions } from "./Suggestions";
@@ -39,11 +40,16 @@ export function NotFoundCard({
         </div>
         {actions}
       </div>
-      {suggestions.length > 0 && (
-        <div className="order-5">
-          <Suggestions items={suggestions} />
+      <div className="contents md:flex md:min-w-0 md:flex-col md:gap-6">
+        {suggestions.length > 0 && (
+          <div className="order-5">
+            <Suggestions items={suggestions} />
+          </div>
+        )}
+        <div className="order-6 border-t border-line pt-4 md:border-t-0 md:pt-0">
+          <CorpusExamples key={word} query={word} />
         </div>
-      )}
+      </div>
     </motion.article>
   );
 }

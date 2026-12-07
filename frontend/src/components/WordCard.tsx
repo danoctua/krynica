@@ -7,6 +7,7 @@ import { t } from "@/lib/strings";
 import type { BeResult, Mode, Standard } from "@/lib/types";
 
 import { BridgeLink } from "./BridgeLink";
+import { CorpusExamples } from "./CorpusExamples";
 import { FormsTable } from "./FormsTable";
 import { card, item } from "./motion";
 import { SourceList } from "./SourceList";
@@ -218,6 +219,9 @@ export function WordCard({
           mode={mode}
         />
         <div className="order-6 border-t border-line pt-4 md:border-t-0 md:pt-0">
+          <CorpusExamples key={result.key} query={result.key} />
+        </div>
+        <div className="order-7 border-t border-line pt-4 md:border-t-0 md:pt-0">
           <SourceList result={result} mode={mode} />
         </div>
       </div>

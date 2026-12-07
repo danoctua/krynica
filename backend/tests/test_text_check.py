@@ -1,7 +1,9 @@
 import json
 
-from app.services.text_check import GeminiTextEdit, build_diff_segments, tokenize
+from app.services.corpus import CorpusUnavailable
+from app.services.text_check import GeminiTextEdit, build_diff_segments, text_ai_cost, tokenize
 from tests.test_api_ai import StubClient
+from tests.test_corpus import FakeCorpusClient, make_sentence_item
 
 
 def test_tokenize_round_trip():
@@ -193,3 +195,75 @@ async def test_text_scan_short_u_rules(client, db):
         ]
     finally:
         await db.execute("DELETE FROM lemmas WHERE id = ANY($1::int[])", inserted_ids)
+
+
+def test_text_ai_cost_scaling_simple_and_deep():
+    assert text_ai_cost("ровар", "simple") == 1
+    assert text_ai_cost("ровар", "deep") == 2
+    assert text_ai_cost("а" * 250, "simple") == 2
+    assert text_ai_cost("а" * 250, "deep") == 3
+    assert text_ai_cost("а" * 450, "simple") == 3
+    assert text_ai_cost("а" * 450, "deep") == 5
+
+
+async def test_ai_check_text_deep_uses_bnk_and_charges_1_5x(make_client):
+    kw_reply = json.dumps({"keywords": ["ровар"]}, ensure_ascii=False)
+    edit_reply = json.dumps(
+        {
+            "corrected_text": "Еду на ровары!",
+            "edits": [
+                {
+                    "original": "па ровару",
+                    "replacement": "на ровары",
+                    "category": "grammar",
+                    "reason": "Натуральнае спалучэнне — «на ровары».",
+                }
+            ],
+        },
+        ensure_ascii=False,
+    )
+    stub = StubClient(kw_reply, edit_reply)
+    corpus = FakeCorpusClient(
+        by_word={
+            "ровар": {
+                "found_ids": [101],
+                "total_count": 42,
+                "sentences": [make_sentence_item(101)],
+                "clusters": [
+                    {"wordsBefore": ["на"], "word": "ровары", "wordsAfter": [None], "count": 81}
+                ],
+            }
+        }
+    )
+    client = make_client(stub, corpus_client=corpus, ai_credits_per_week=4)
+
+    res = await client.post(
+        "/api/ai-check-text",
+        json={"text": "Еду па ровару!", "standard": "official", "mode": "deep"},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["mode"] == "deep"
+    assert body["corrected"] == "Еду на ровары!"
+    assert body["credits"]["remaining"] == 2  # 4 - ceil(1 * 1.5) = 2
+    assert len(body["corpus_queries"]) == 1
+    assert body["corpus_queries"][0]["word"] == "ровар"
+    assert body["corpus_queries"][0]["total_count"] == 42
+    assert len(stub.prompts) == 2
+    assert "<corpus>" in stub.prompts[1]
+    assert "на ровары (81)" in stub.prompts[1]
+
+
+async def test_ai_check_text_deep_refunds_credits_when_bnk_unavailable(make_client):
+    kw_reply = json.dumps({"keywords": ["ровар"]}, ensure_ascii=False)
+    stub = StubClient(kw_reply)
+    failing_corpus = FakeCorpusClient(fail=CorpusUnavailable())
+    client = make_client(stub, corpus_client=failing_corpus, ai_credits_per_week=3)
+
+    res = await client.post(
+        "/api/ai-check-text",
+        json={"text": "Еду па ровару!", "standard": "official", "mode": "deep"},
+    )
+    assert res.status_code == 503
+    assert res.json()["detail"] == "corpus_unavailable"
+    assert (await client.get("/api/ai-credits")).json()["remaining"] == 3

@@ -26,10 +26,12 @@ function describeEvent(event: CreditEvent): string {
   if (event.kind === "stars_refund") return t.profileAction.starsRefund;
   if (event.kind === "refund") {
     if (event.action === "word_analyze") return t.profileAction.refundWord(event.ref);
+    if (event.action === "text_check_deep") return t.profileAction.refundTextDeep;
     if (event.action === "text_check") return t.profileAction.refundText;
     return t.profileAction.refundGeneric;
   }
   if (event.action === "word_analyze") return t.profileAction.wordAnalyze(event.ref);
+  if (event.action === "text_check_deep") return t.profileAction.textCheckDeep;
   if (event.action === "text_check") return t.profileAction.textCheck;
   return event.action || t.profileAction.wordAnalyze(event.ref);
 }

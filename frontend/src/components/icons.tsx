@@ -110,6 +110,12 @@ export const MonitorIcon = ({ size = 15, ...props }: IconProps) => (
   </Svg>
 );
 
+export const BookIcon = (props: IconProps) => (
+  <Svg {...props}>
+    <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H20v20H6.5a2.5 2.5 0 0 1 0-5H20" />
+  </Svg>
+);
+
 /** The tick draws itself in. */
 export function CheckIcon({ size = 18 }: IconProps) {
   const reduced = useReducedMotion();
