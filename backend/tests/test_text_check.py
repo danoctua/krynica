@@ -583,3 +583,56 @@ async def test_ai_check_text_deep_reverts_zero_hit_collocation_phrase(make_clien
         assert body["edits_count"] == 0
     finally:
         await db.execute("DELETE FROM lemmas WHERE id = ANY($1::int[])", ids)
+
+
+async def test_ai_check_text_deep_annotates_all_unknown_words_with_bnk_count(make_client):
+    plan_reply = json.dumps(
+        {
+            "suspects": [
+                {
+                    "original_span": "ровар",
+                    "lookup_query": "ровар",
+                    "issue_type": "phrasing",
+                    "candidates": ["ровар"],
+                }
+            ],
+            "keywords": ["ровар"],
+        },
+        ensure_ascii=False,
+    )
+    edit_reply = json.dumps(
+        {
+            "corrected_text": "Ровар месца!",
+            "edits": [
+                {
+                    "original": "запрэчвае",
+                    "replacement": "месца",
+                    "category": "typo",
+                    "reason": "Памылка друку.",
+                }
+            ],
+        },
+        ensure_ascii=False,
+    )
+    stub = StubClient(plan_reply, edit_reply)
+    corpus = FakeCorpusClient(
+        by_word={
+            "ровар": {
+                "found_ids": [101],
+                "total_count": 42,
+                "sentences": [make_sentence_item(101)],
+            },
+            "запрэчвае": {"found_ids": [], "total_count": 0, "sentences": []},
+        }
+    )
+    client = make_client(stub, corpus_client=corpus, ai_credits_per_week=5)
+
+    res = await client.post(
+        "/api/ai-check-text",
+        json={"text": "Ровар запрэчвае!", "standard": "official", "mode": "deep"},
+    )
+    assert res.status_code == 200, res.text
+    stage3_prompt = stub.prompts[1]
+    assert "«запрэчвае»: unknown;" in stage3_prompt
+    assert "bnk_count=0" in stage3_prompt
+    assert "Ровар месца!" == res.json()["corrected"]
