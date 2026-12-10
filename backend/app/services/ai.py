@@ -263,8 +263,8 @@ class FakeClient:
     ) -> str:
         self.calls += 1
         await asyncio.sleep(self.delay)
-        if response_schema.__name__ == "CorpusKeywordPlan":
-            return json.dumps({"keywords": ["ровар"]}, ensure_ascii=False)
+        if response_schema.__name__ in {"CorpusKeywordPlan", "DeepUsagePlan"}:
+            return json.dumps({"suspects": [], "keywords": ["ровар"]}, ensure_ascii=False)
         if response_schema.__name__ == "GeminiTextAnswer" or "<text>\n" in contents:
             text_answer = {
                 "corrected_text": "Прывітанне! Сёння вельмі добрае надвор'е.",

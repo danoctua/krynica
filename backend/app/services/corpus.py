@@ -7,7 +7,7 @@ import json
 import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
-from typing import Protocol
+from typing import Literal, Protocol
 from urllib.parse import quote
 
 import httpx
@@ -15,7 +15,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from app.core.normalize import normalize
+from app.core.normalize import InvalidWord, normalize
 from app.models import CorpusCache
 from app.schemas import (
     CorpusCluster,
@@ -30,6 +30,7 @@ log = logging.getLogger("krynica.corpus")
 
 DEFAULT_SUBCORPUSES: tuple[str, ...] = ("teksty", "pieraklady", "sajty", "hukavy")
 SUBCORPUS_KEY = f"exact:{','.join(sorted(DEFAULT_SUBCORPUSES))}"
+CorpusQueryMode = Literal["EXACT", "ALL_FORMS"]
 SUBCORPUS_LABELS: dict[str, str] = {
     "teksty": "Асноўны корпус",
     "pieraklady": "Пераклады",
@@ -46,26 +47,46 @@ class CorpusUnavailable(Exception):
     pass
 
 
+def _subcorpus_key(mode: CorpusQueryMode, is_phrase: bool) -> str:
+    if mode == "EXACT" and not is_phrase:
+        return SUBCORPUS_KEY
+    prefix = "chain_" if is_phrase else ""
+    return f"{prefix}{mode.lower()}:{','.join(sorted(DEFAULT_SUBCORPUSES))}"
+
+
+def _normalize_corpus_query(raw: str) -> str:
+    parts = [p for p in raw.strip().split() if p]
+    if not 1 <= len(parts) <= 3:
+        raise InvalidWord(raw[:80])
+    return " ".join(normalize(p) for p in parts)
+
+
 def build_search_params(
-    word: str, subcorpuses: Sequence[str] = DEFAULT_SUBCORPUSES
+    word: str,
+    subcorpuses: Sequence[str] = DEFAULT_SUBCORPUSES,
+    *,
+    mode: CorpusQueryMode = "EXACT",
 ) -> dict:
+    tokens = [tok for tok in word.strip().split() if tok] or [word]
+    chain_words = [
+        {
+            "mode": mode,
+            "variants": False,
+            "word": tok,
+            "regexp": False,
+            # BNK silently returns 0 hits if grammar is "" instead of JSON null.
+            "grammar": None,
+        }
+        for tok in tokens[:3]
+    ]
     return {
         "textStandard": {"subcorpuses": list(subcorpuses)},
         "lang": "bel",
         "chains": [
             {
-                "words": [
-                    {
-                        "mode": "EXACT",
-                        "variants": False,
-                        "word": word,
-                        "regexp": False,
-                        # BNK silently returns 0 hits if grammar is "" instead of JSON null.
-                        "grammar": None,
-                    }
-                ],
+                "words": chain_words,
                 # BNK returns HTTP 500 if seps contains objects instead of strings.
-                "seps": ["", ""],
+                "seps": [""] * (len(chain_words) + 1),
             }
         ],
     }
@@ -93,8 +114,10 @@ def build_deep_link(
     word: str,
     base_url: str = "https://bnkorpus.info",
     subcorpuses: Sequence[str] = DEFAULT_SUBCORPUSES,
+    *,
+    mode: CorpusQueryMode = "EXACT",
 ) -> str:
-    params = build_search_params(word, subcorpuses)
+    params = build_search_params(word, subcorpuses, mode=mode)
     encoded = quote(
         json.dumps(params, ensure_ascii=False, separators=(",", ":")),
         safe=":,{}[]\"",
@@ -454,6 +477,8 @@ class CorpusService:
         resp: CorpusResponse,
         clusters: list[CorpusCluster] | None,
         now: datetime,
+        *,
+        subcorpuses_key: str = SUBCORPUS_KEY,
     ) -> None:
         found = resp.total_count > 0
         ttl_days = (
@@ -475,7 +500,7 @@ class CorpusService:
             insert(CorpusCache)
             .values(
                 normalized_word=key,
-                subcorpuses_key=SUBCORPUS_KEY,
+                subcorpuses_key=subcorpuses_key,
                 found=found,
                 response_json=payload,
                 fetched_at=now,
@@ -499,25 +524,34 @@ class CorpusService:
         key: str,
         query: str,
         *,
+        mode: CorpusQueryMode = "EXACT",
         include_clusters: bool,
         existing_resp: CorpusResponse | None = None,
     ) -> tuple[CorpusResponse, list[CorpusCluster]]:
         if self.client is None:
             raise CorpusUnavailable
 
+        is_phrase = " " in key
+        sc_key = _subcorpus_key(mode, is_phrase)
+        allow_clusters = include_clusters and not is_phrase
+
         async with self._slots:
             if existing_resp is not None:
                 resp = existing_resp.model_copy(update={"query": query, "cached": False})
                 clusters: list[CorpusCluster] = []
-                if resp.total_count > 0 and include_clusters:
+                if resp.total_count > 0 and allow_clusters:
                     rows = await self.client.cluster(build_cluster_params(key))
                     clusters = _parse_clusters(rows)
                 await self._store_cache(
-                    key, resp, clusters if include_clusters else None, datetime.now(UTC)
+                    key,
+                    resp,
+                    clusters if allow_clusters else None,
+                    datetime.now(UTC),
+                    subcorpuses_key=sc_key,
                 )
                 return resp, clusters
 
-            params = build_search_params(key)
+            params = build_search_params(key, mode=mode)
             search_data, total = await asyncio.gather(
                 self.client.search(params),
                 self.client.total_count(params),
@@ -531,7 +565,7 @@ class CorpusService:
             examples: list[CorpusExample] = []
             clusters = []
             if found_ids:
-                if include_clusters and total > 0:
+                if allow_clusters and total > 0:
                     raw_sentences, raw_clusters = await asyncio.gather(
                         self.client.sentences(params, found_ids),
                         self.client.cluster(build_cluster_params(key)),
@@ -540,7 +574,7 @@ class CorpusService:
                 else:
                     raw_sentences = await self.client.sentences(params, found_ids)
                 examples = _parse_examples(raw_sentences, limit=MAX_EXAMPLES)
-            elif include_clusters and total > 0:
+            elif allow_clusters and total > 0:
                 raw_clusters = await self.client.cluster(build_cluster_params(key))
                 clusters = _parse_clusters(raw_clusters)
 
@@ -559,26 +593,29 @@ class CorpusService:
                 total_count=total,
                 subcorpuses=subcorpuses,
                 examples=examples,
-                deep_link=build_deep_link(key, self.settings.bnkorpus_base_url),
+                deep_link=build_deep_link(key, self.settings.bnkorpus_base_url, mode=mode),
                 cached=False,
             )
             await self._store_cache(
                 key,
                 resp,
-                clusters if include_clusters else ([] if total == 0 else None),
+                clusters if allow_clusters else ([] if total == 0 else None),
                 datetime.now(UTC),
+                subcorpuses_key=sc_key,
             )
             return resp, clusters
 
-    async def lookup_word(
+    async def _lookup_normalized(
         self,
-        word: str,
+        key: str,
+        display_query: str,
         *,
-        query: str | None = None,
+        mode: CorpusQueryMode = "EXACT",
         include_clusters: bool = False,
     ) -> tuple[CorpusResponse, list[CorpusCluster]]:
-        key = normalize(word)
-        display_query = (query if query is not None else word).strip() or key
+        is_phrase = " " in key
+        sc_key = _subcorpus_key(mode, is_phrase)
+        need_clusters = include_clusters and not is_phrase
         now = datetime.now(UTC)
 
         existing_resp: CorpusResponse | None = None
@@ -586,17 +623,17 @@ class CorpusService:
             row = await session.scalar(
                 select(CorpusCache).where(
                     CorpusCache.normalized_word == key,
-                    CorpusCache.subcorpuses_key == SUBCORPUS_KEY,
+                    CorpusCache.subcorpuses_key == sc_key,
                     CorpusCache.expires_at > now,
                 )
             )
             if row is not None:
                 resp, clusters = self._from_cache_row(row, query=display_query, key=key)
-                if not include_clusters or clusters is not None or resp.total_count == 0:
+                if not need_clusters or clusters is not None or resp.total_count == 0:
                     return resp, (clusters or [])
                 existing_resp = resp
 
-        flight_key = f"{key}:{'1' if include_clusters else '0'}"
+        flight_key = f"{sc_key}:{key}:{'1' if need_clusters else '0'}"
         task = self._inflight.get(flight_key)
         created = False
         if task is None:
@@ -604,7 +641,8 @@ class CorpusService:
                 self._fetch_live(
                     key,
                     display_query,
-                    include_clusters=include_clusters,
+                    mode=mode,
+                    include_clusters=need_clusters,
                     existing_resp=existing_resp,
                 )
             )
@@ -619,51 +657,88 @@ class CorpusService:
             if created:
                 self._inflight.pop(flight_key, None)
 
-    async def lookup_batch(
+    async def lookup_word(
         self,
-        words: Sequence[str],
+        word: str,
+        *,
+        query: str | None = None,
+        include_clusters: bool = False,
+    ) -> tuple[CorpusResponse, list[CorpusCluster]]:
+        key = normalize(word)
+        display_query = (query if query is not None else word).strip() or key
+        return await self._lookup_normalized(
+            key, display_query, mode="EXACT", include_clusters=include_clusters
+        )
+
+    async def lookup_query(
+        self,
+        query: str,
+        *,
+        mode: CorpusQueryMode = "EXACT",
+        include_clusters: bool = False,
+    ) -> tuple[CorpusResponse, list[CorpusCluster]]:
+        key = _normalize_corpus_query(query)
+        display_query = query.strip() or key
+        return await self._lookup_normalized(
+            key, display_query, mode=mode, include_clusters=include_clusters
+        )
+
+    async def lookup_queries_batch(
+        self,
+        queries: Sequence[tuple[str, CorpusQueryMode]],
         *,
         include_clusters: bool = False,
-        max_words: int = 6,
-    ) -> dict[str, tuple[CorpusResponse, list[CorpusCluster]]]:
-        keys: list[str] = []
-        for w in words:
+        max_queries: int = 24,
+        deadline_seconds: float | None = 8.0,
+    ) -> dict[tuple[str, str], tuple[CorpusResponse, list[CorpusCluster]]]:
+        deduped: list[tuple[str, CorpusQueryMode, str]] = []
+        seen: set[tuple[str, str]] = set()
+        for raw_q, mode in queries:
             try:
-                k = normalize(w)
-            except Exception:
+                key = _normalize_corpus_query(raw_q)
+            except InvalidWord:
                 continue
-            if k not in keys:
-                keys.append(k)
-            if len(keys) >= max_words:
+            pair = (key, mode)
+            if pair in seen:
+                continue
+            seen.add(pair)
+            deduped.append((key, mode, _subcorpus_key(mode, " " in key)))
+            if len(deduped) >= max_queries:
                 break
 
-        if not keys:
+        if not deduped:
             return {}
 
         now = datetime.now(UTC)
-        results: dict[str, tuple[CorpusResponse, list[CorpusCluster]]] = {}
-        cached_partial: dict[str, CorpusResponse] = {}
+        results: dict[tuple[str, str], tuple[CorpusResponse, list[CorpusCluster]]] = {}
+        cached_partial: dict[tuple[str, str], CorpusResponse] = {}
+
+        unique_keys = list({k for k, _, _ in deduped})
+        unique_sc_keys = list({sc for _, _, sc in deduped})
 
         async with self.sessions() as session:
             rows = (
                 await session.scalars(
                     select(CorpusCache).where(
-                        CorpusCache.normalized_word.in_(keys),
-                        CorpusCache.subcorpuses_key == SUBCORPUS_KEY,
+                        CorpusCache.normalized_word.in_(unique_keys),
+                        CorpusCache.subcorpuses_key.in_(unique_sc_keys),
                         CorpusCache.expires_at > now,
                     )
                 )
             ).all()
-            for row in rows:
-                resp, clusters = self._from_cache_row(
-                    row, query=row.normalized_word, key=row.normalized_word
-                )
-                if not include_clusters or clusters is not None or resp.total_count == 0:
-                    results[row.normalized_word] = (resp, clusters or [])
+            row_map = {(r.normalized_word, r.subcorpuses_key): r for r in rows}
+            for key, mode, sc_key in deduped:
+                row = row_map.get((key, sc_key))
+                if row is None:
+                    continue
+                resp, clusters = self._from_cache_row(row, query=key, key=key)
+                need_clusters = include_clusters and " " not in key
+                if not need_clusters or clusters is not None or resp.total_count == 0:
+                    results[(key, mode)] = (resp, clusters or [])
                 else:
-                    cached_partial[row.normalized_word] = resp
+                    cached_partial[(key, mode)] = resp
 
-        missing = [k for k in keys if k not in results]
+        missing = [(k, m) for k, m, _ in deduped if (k, m) not in results]
         if not missing:
             return results
 
@@ -672,32 +747,62 @@ class CorpusService:
                 raise CorpusUnavailable
             return results
 
-        async def fetch_one(k: str) -> tuple[str, tuple[CorpusResponse, list[CorpusCluster]]]:
-            if k in cached_partial:
+        async def fetch_one(
+            k: str, m: CorpusQueryMode
+        ) -> tuple[str, CorpusQueryMode, tuple[CorpusResponse, list[CorpusCluster]]]:
+            need_clusters = include_clusters and " " not in k
+            if (k, m) in cached_partial:
                 data = await self._fetch_live(
-                    k, k, include_clusters=include_clusters, existing_resp=cached_partial[k]
+                    k,
+                    k,
+                    mode=m,
+                    include_clusters=need_clusters,
+                    existing_resp=cached_partial[(k, m)],
                 )
             else:
-                data = await self.lookup_word(k, query=k, include_clusters=include_clusters)
-            return k, data
+                data = await self._lookup_normalized(
+                    k, k, mode=m, include_clusters=need_clusters
+                )
+            return k, m, data
 
-        outcomes = await asyncio.gather(
-            *(fetch_one(k) for k in missing), return_exceptions=True
-        )
+        tasks: dict[asyncio.Task, tuple[str, CorpusQueryMode]] = {
+            asyncio.create_task(fetch_one(k, m)): (k, m) for k, m in missing
+        }
+        done, pending = await asyncio.wait(tasks.keys(), timeout=deadline_seconds)
+        for task in pending:
+            task.cancel()
+        if pending:
+            await asyncio.gather(*pending, return_exceptions=True)
+
         unavailable_count = 0
-        for outcome in outcomes:
-            if isinstance(outcome, CorpusUnavailable):
+        for task in done:
+            try:
+                k, m, data = task.result()
+                results[(k, m)] = data
+            except CorpusUnavailable:
                 unavailable_count += 1
-            elif isinstance(outcome, Exception):
+            except Exception as error:
                 unavailable_count += 1
-                log.warning("corpus batch item failed: %s", type(outcome).__name__)
-            else:
-                k, data = outcome
-                results[k] = data
+                log.warning("corpus batch item failed: %s", type(error).__name__)
 
-        if unavailable_count == len(missing) and not results:
+        if not pending and unavailable_count == len(missing) and not results:
             raise CorpusUnavailable
         return results
+
+    async def lookup_batch(
+        self,
+        words: Sequence[str],
+        *,
+        include_clusters: bool = False,
+        max_words: int = 6,
+    ) -> dict[str, tuple[CorpusResponse, list[CorpusCluster]]]:
+        paired = await self.lookup_queries_batch(
+            [(w, "EXACT") for w in words],
+            include_clusters=include_clusters,
+            max_queries=max_words,
+            deadline_seconds=None,
+        )
+        return {k: data for (k, _mode), data in paired.items()}
 
     async def prune_expired(self, session: AsyncSession) -> int:
         async with session.begin():

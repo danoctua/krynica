@@ -223,8 +223,11 @@ EditCategory = Literal[
     "grammar",
     "punctuation",
     "typo",
+    "usage",
+    "collocation",
     "other",
 ]
+VerificationSource = Literal["dictionary", "corpus", "unverified"]
 
 
 TextAiMode = Literal["simple", "deep"]
@@ -261,6 +264,13 @@ class TextScanResponse(BaseModel):
     summary: TextScanSummary
 
 
+class SegmentEvidence(BaseModel):
+    query: str
+    total_count: int
+    deep_link: str
+    example: str | None = None
+
+
 class DiffSegment(BaseModel):
     kind: Literal["equal", "change"]
     original: str
@@ -268,6 +278,8 @@ class DiffSegment(BaseModel):
     category: EditCategory | None = None
     reason: str | None = None
     verified: bool | None = None
+    verified_by: VerificationSource | None = None
+    evidence: SegmentEvidence | None = None
 
 
 class CorpusQueryRef(BaseModel):

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
 
 from app.services.corpus import (
@@ -14,22 +15,30 @@ class FakeCorpusClient:
         *,
         by_word: dict[str, dict] | None = None,
         fail: Exception | None = None,
+        delay_by_word: dict[str, float] | None = None,
     ):
         self.by_word = by_word or {}
         self.fail = fail
+        self.delay_by_word = delay_by_word or {}
         self.search_calls: list[dict] = []
         self.count_calls: list[dict] = []
         self.sentence_calls: list[tuple[dict, list[int]]] = []
         self.cluster_calls: list[dict] = []
 
     def _word_from_params(self, params: dict) -> str:
-        return params["chains"][0]["words"][0]["word"]
+        return " ".join(w["word"] for w in params["chains"][0]["words"])
+
+    async def _maybe_delay(self, word: str) -> None:
+        delay = self.delay_by_word.get(word, 0.0)
+        if delay > 0:
+            await asyncio.sleep(delay)
 
     async def search(self, params: dict) -> dict:
         self.search_calls.append(params)
         if self.fail is not None:
             raise self.fail
         word = self._word_from_params(params)
+        await self._maybe_delay(word)
         entry = self.by_word.get(word, {})
         ids = entry.get("found_ids", [])
         return {"foundIDs": ids, "hasMore": False}
@@ -39,6 +48,7 @@ class FakeCorpusClient:
         if self.fail is not None:
             raise self.fail
         word = self._word_from_params(params)
+        await self._maybe_delay(word)
         entry = self.by_word.get(word, {})
         return entry.get("total_count", len(entry.get("found_ids", [])))
 
@@ -47,6 +57,7 @@ class FakeCorpusClient:
         if self.fail is not None:
             raise self.fail
         word = self._word_from_params(params)
+        await self._maybe_delay(word)
         entry = self.by_word.get(word, {})
         return entry.get("sentences", [])
 
@@ -55,6 +66,7 @@ class FakeCorpusClient:
         if self.fail is not None:
             raise self.fail
         word = params_cluster["word"]["word"]
+        await self._maybe_delay(word)
         entry = self.by_word.get(word, {})
         return entry.get("clusters", [])
 
@@ -287,3 +299,48 @@ async def test_corpus_batch_deduplicates_and_uses_cache(make_client, db):
     out2 = await corpus_service.lookup_batch(["ровар", "снег"], include_clusters=True)
     assert len(out2) == 2
     assert len(fake.search_calls) == 2
+
+
+def test_build_search_params_supports_chains_and_all_forms_mode():
+    params = build_search_params("браць удзел", mode="ALL_FORMS")
+    chain = params["chains"][0]
+    assert chain["seps"] == ["", "", ""]
+    assert [w["word"] for w in chain["words"]] == ["браць", "удзел"]
+    assert all(w["mode"] == "ALL_FORMS" and w["grammar"] is None for w in chain["words"])
+
+
+async def test_corpus_lookup_queries_batch_caches_phrases_and_degrades_on_deadline(make_client):
+    fake = FakeCorpusClient(
+        by_word={
+            "на ровар": {
+                "found_ids": [101],
+                "total_count": 33,
+                "sentences": [make_sentence_item(101)],
+            },
+            "павольнае слова": {
+                "found_ids": [202],
+                "total_count": 5,
+                "sentences": [make_sentence_item(202)],
+            },
+        },
+        delay_by_word={"павольнае слова": 0.5},
+    )
+    client = make_client(corpus_client=fake)
+    corpus_service = client._transport.app.state.corpus
+
+    out = await corpus_service.lookup_queries_batch(
+        [("на ровар", "ALL_FORMS"), ("павольнае слова", "ALL_FORMS")],
+        include_clusters=True,
+        deadline_seconds=0.05,
+    )
+    assert ("на ровар", "ALL_FORMS") in out
+    assert ("павольнае слова", "ALL_FORMS") not in out
+    assert out[("на ровар", "ALL_FORMS")][0].total_count == 33
+    assert fake.cluster_calls == []
+
+    # Cached phrase lookup serves immediately without calling FakeCorpusClient again.
+    out_cached = await corpus_service.lookup_queries_batch(
+        [("на ровар", "ALL_FORMS")], include_clusters=True
+    )
+    assert out_cached[("на ровар", "ALL_FORMS")][0].cached is True
+    assert len(fake.search_calls) == 2  # initial fast + cancelled slow call

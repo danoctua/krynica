@@ -235,6 +235,10 @@ export const t = {
   skazyCorpusUnavailable:
     "Сэрвіс БНК зараз недаступны, крэдыты не спісаныя. Паспрабуйце яшчэ раз або абярыце хуткую праверку.",
   skazyCorpusChecked: "Праверана ў БНК:",
+  skazyVerifiedCorpus: "пацверджана ў БНК",
+  skazyLegendBasic: "правапіс і слоўнікі",
+  skazyLegendUsage: "ужыванне і спалучальнасць (БНК)",
+  skazyCorpusLink: "Прыклады ў БНК ↗",
   skazyEditText: "← Рэдагаваць",
   skazyCopy: "Скапіяваць",
   skazyCopied: "Скапіявана",

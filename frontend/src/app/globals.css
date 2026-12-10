@@ -20,6 +20,9 @@
   --ai-bg: #3b2416;
   --ai-border: #7a4a2c;
   --ai-fg: #f0b48c;
+  --usage-bg: #172b30;
+  --usage-border: #32646f;
+  --usage-fg: #8fd3dc;
   color-scheme: dark;
 }
 
@@ -42,6 +45,9 @@
   --ai-bg: #f3e4d8;
   --ai-border: #d9b296;
   --ai-fg: #8c3f18;
+  --usage-bg: #e1f0f2;
+  --usage-border: #8ec1c9;
+  --usage-fg: #145966;
   color-scheme: light;
 }
 
@@ -64,6 +70,9 @@
   --color-ai-bg: var(--ai-bg);
   --color-ai-border: var(--ai-border);
   --color-ai-fg: var(--ai-fg);
+  --color-usage-bg: var(--usage-bg);
+  --color-usage-border: var(--usage-border);
+  --color-usage-fg: var(--usage-fg);
 
   --font-sans: var(--font-plex), system-ui, sans-serif;
   --font-serif: var(--font-alegreya), Georgia, serif;

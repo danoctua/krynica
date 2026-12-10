@@ -1,7 +1,15 @@
 import json
 
+from app.schemas import TextScanResponse, TextScanSummary
 from app.services.corpus import CorpusUnavailable
-from app.services.text_check import GeminiTextEdit, build_diff_segments, text_ai_cost, tokenize
+from app.services.text_check import (
+    GeminiTextEdit,
+    _deep_budgets,
+    _passes_be_orthography,
+    build_diff_segments,
+    text_ai_cost,
+    tokenize,
+)
 from tests.test_api_ai import StubClient
 from tests.test_corpus import FakeCorpusClient, make_sentence_item
 
@@ -267,3 +275,311 @@ async def test_ai_check_text_deep_refunds_credits_when_bnk_unavailable(make_clie
     assert res.status_code == 503
     assert res.json()["detail"] == "corpus_unavailable"
     assert (await client.get("/api/ai-credits")).json()["remaining"] == 3
+
+
+def test_deep_budgets_scale_with_statements():
+    short_scan = TextScanResponse(
+        text="Еду на ровары.",
+        standard="official",
+        tokens=[],
+        summary=TextScanSummary(total_words=3, ok=3, flagged=0),
+    )
+    assert _deep_budgets("Еду на ровары.", short_scan) == (6, 12)
+
+    long_text = ". ".join(f"Сказ нумар {i} пра новы ровар і прыгожы горад" for i in range(6)) + "."
+    long_scan = TextScanResponse(
+        text=long_text,
+        standard="official",
+        tokens=[],
+        summary=TextScanSummary(total_words=48, ok=48, flagged=0),
+    )
+    max_suspects, max_queries = _deep_budgets(long_text, long_scan)
+    assert max_suspects > 6
+    assert max_queries == min(30, max_suspects * 2)
+
+
+def test_passes_be_orthography():
+    assert _passes_be_orthography("падкаст", "official") is True
+    assert _passes_be_orthography("суперінтэлект", "official") is True
+    assert _passes_be_orthography("гаґанаць", "classical") is True
+    assert _passes_be_orthography("гаґанаць", "official") is False
+    assert _passes_be_orthography("жизнь", "official") is False
+    assert _passes_be_orthography("жюри", "official") is False
+    assert _passes_be_orthography("река", "official") is False
+    assert _passes_be_orthography("чёрны", "official") is False
+
+
+async def test_ai_check_text_deep_accepts_verified_collocation_with_evidence(make_client, db):
+    na_id = await db.fetchval(
+        "INSERT INTO lemmas (lemma_display, lemma_normalized, lang, pos, in_official, "
+        "official_legacy, in_classical, sources_json) "
+        "VALUES ('на', 'на', 'be', 'prep', true, false, true, '[]'::jsonb) RETURNING id"
+    )
+    try:
+        plan_reply = json.dumps(
+            {
+                "suspects": [
+                    {
+                        "original_span": "па ровару",
+                        "lookup_query": "па ровар",
+                        "issue_type": "collocation",
+                        "candidates": ["на ровары"],
+                    }
+                ],
+                "keywords": ["ровар"],
+            },
+            ensure_ascii=False,
+        )
+        edit_reply = json.dumps(
+            {
+                "corrected_text": "Еду на ровары!",
+                "edits": [
+                    {
+                        "original": "па ровару",
+                        "replacement": "на ровары",
+                        "category": "collocation",
+                        "reason": "Па-беларуску ўжываецца «на ровары».",
+                        "suspect_index": 0,
+                        "candidate_index": 0,
+                    }
+                ],
+            },
+            ensure_ascii=False,
+        )
+        stub = StubClient(plan_reply, edit_reply)
+        corpus = FakeCorpusClient(
+            by_word={
+                "па ровар": {"found_ids": [], "total_count": 0, "sentences": []},
+                "на ровар": {
+                    "found_ids": [101],
+                    "total_count": 81,
+                    "sentences": [make_sentence_item(101)],
+                },
+                "ровар": {
+                    "found_ids": [101],
+                    "total_count": 42,
+                    "sentences": [make_sentence_item(101)],
+                    "clusters": [
+                        {"wordsBefore": ["на"], "word": "ровары", "wordsAfter": [None], "count": 81}
+                    ],
+                },
+            }
+        )
+        client = make_client(stub, corpus_client=corpus, ai_credits_per_week=5)
+
+        res = await client.post(
+            "/api/ai-check-text",
+            json={"text": "Еду па ровару!", "standard": "official", "mode": "deep"},
+        )
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["corrected"] == "Еду на ровары!"
+        changes = [s for s in body["segments"] if s["kind"] == "change"]
+        assert len(changes) == 1
+        assert changes[0]["category"] == "collocation"
+        assert changes[0]["verified"] is True
+        assert changes[0]["verified_by"] == "dictionary"
+        assert changes[0]["evidence"]["total_count"] == 81
+        assert "Еду на ровары." in changes[0]["evidence"]["example"]
+        assert "<evidence>" in stub.prompts[1]
+        assert "candidate [0]: «на ровары»" in stub.prompts[1]
+    finally:
+        await db.execute("DELETE FROM lemmas WHERE id = $1", na_id)
+
+
+async def test_ai_check_text_deep_accepts_corpus_verified_neologism(make_client):
+    plan_reply = json.dumps(
+        {
+            "suspects": [
+                {
+                    "original_span": "ролік",
+                    "lookup_query": "ролік",
+                    "issue_type": "false_friend",
+                    "candidates": ["падкаст"],
+                }
+            ],
+            "keywords": [],
+        },
+        ensure_ascii=False,
+    )
+    edit_reply = json.dumps(
+        {
+            "corrected_text": "Слухаю падкаст.",
+            "edits": [
+                {
+                    "original": "ролік",
+                    "replacement": "падкаст",
+                    "category": "usage",
+                    "reason": "У гэтым кантэксце пасуе слова «падкаст».",
+                    "suspect_index": 0,
+                    "candidate_index": 0,
+                }
+            ],
+        },
+        ensure_ascii=False,
+    )
+    stub = StubClient(plan_reply, edit_reply)
+    corpus = FakeCorpusClient(
+        by_word={
+            "ролік": {"found_ids": [], "total_count": 2, "sentences": []},
+            "падкаст": {
+                "found_ids": [301],
+                "total_count": 12,
+                "sentences": [
+                    make_sentence_item(
+                        301,
+                        subcorpus="sajty",
+                        words=[
+                            {"word": "Слухаю", "tail": " "},
+                            {"word": "цікавы", "tail": " "},
+                            {"word": "падкаст", "tail": ".", "requestedWord": True},
+                        ],
+                    )
+                ],
+            },
+        }
+    )
+    client = make_client(stub, corpus_client=corpus, ai_credits_per_week=5)
+
+    res = await client.post(
+        "/api/ai-check-text",
+        json={"text": "Слухаю ролік.", "standard": "official", "mode": "deep"},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["corrected"] == "Слухаю падкаст."
+    changes = [s for s in body["segments"] if s["kind"] == "change"]
+    assert len(changes) == 1
+    assert changes[0]["category"] == "usage"
+    assert changes[0]["verified"] is True
+    assert changes[0]["verified_by"] == "corpus"
+    assert changes[0]["evidence"]["total_count"] == 12
+
+
+async def test_ai_check_text_deep_discards_unverified_usage_edit(make_client):
+    plan_reply = json.dumps({"suspects": [], "keywords": ["ровар"]}, ensure_ascii=False)
+    edit_reply = json.dumps(
+        {
+            "corrected_text": "Еду на выдуманаеслова!",
+            "edits": [
+                {
+                    "original": "ровары",
+                    "replacement": "выдуманаеслова",
+                    "category": "usage",
+                    "reason": "Няіснае слова.",
+                }
+            ],
+        },
+        ensure_ascii=False,
+    )
+    stub = StubClient(plan_reply, edit_reply)
+    corpus = FakeCorpusClient(
+        by_word={
+            "ровар": {
+                "found_ids": [101],
+                "total_count": 42,
+                "sentences": [make_sentence_item(101)],
+            }
+        }
+    )
+    client = make_client(stub, corpus_client=corpus, ai_credits_per_week=5)
+
+    res = await client.post(
+        "/api/ai-check-text",
+        json={"text": "Еду на ровары!", "standard": "official", "mode": "deep"},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["corrected"] == "Еду на ровары!"
+    assert body["edits_count"] == 0
+    assert all(s["kind"] == "equal" for s in body["segments"])
+
+
+async def test_ai_check_text_reverts_unverified_edit_of_dictionary_ok_word(make_client):
+    edit_reply = json.dumps(
+        {
+            "corrected_text": "Ровара неіснага!",
+            "edits": [
+                {
+                    "original": "ровар",
+                    "replacement": "неіснага",
+                    "category": "grammar",
+                    "reason": "Няслушная замена.",
+                }
+            ],
+        },
+        ensure_ascii=False,
+    )
+    stub = StubClient(edit_reply)
+    client = make_client(stub, ai_credits_per_week=5)
+
+    res = await client.post(
+        "/api/ai-check-text",
+        json={"text": "Ровар!", "standard": "official", "mode": "simple"},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert body["corrected"] == "Ровар!"
+    assert body["edits_count"] == 0
+
+
+async def test_ai_check_text_deep_reverts_zero_hit_collocation_phrase(make_client, db):
+    ids = []
+    for disp, norm in [("спіра́цца", "спірацца"), ("на", "на"), ("ве́ды", "веды")]:
+        ids.append(
+            await db.fetchval(
+                "INSERT INTO lemmas (lemma_display, lemma_normalized, lang, pos, in_official, "
+                "official_legacy, in_classical, sources_json) "
+                "VALUES ($1, $2, 'be', 'verb', true, false, false, '[]'::jsonb) RETURNING id",
+                disp,
+                norm,
+            )
+        )
+    try:
+        plan_reply = json.dumps(
+            {
+                "suspects": [
+                    {
+                        "original_span": "палягаць на веды",
+                        "lookup_query": "палягаць на веды",
+                        "issue_type": "collocation",
+                        "candidates": ["спірацца на веды"],
+                    }
+                ],
+                "keywords": [],
+            },
+            ensure_ascii=False,
+        )
+        edit_reply = json.dumps(
+            {
+                "corrected_text": "Трэба спірацца на веды.",
+                "edits": [
+                    {
+                        "original": "палягаць на веды",
+                        "replacement": "спірацца на веды",
+                        "category": "collocation",
+                        "reason": "Падменены выраз.",
+                    }
+                ],
+            },
+            ensure_ascii=False,
+        )
+        stub = StubClient(plan_reply, edit_reply)
+        corpus = FakeCorpusClient(
+            by_word={
+                "палягаць на веды": {"found_ids": [], "total_count": 0, "sentences": []},
+                "спірацца на веды": {"found_ids": [], "total_count": 0, "sentences": []},
+            }
+        )
+        client = make_client(stub, corpus_client=corpus, ai_credits_per_week=5)
+
+        res = await client.post(
+            "/api/ai-check-text",
+            json={"text": "Трэба палягаць на веды.", "standard": "official", "mode": "deep"},
+        )
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["corrected"] == "Трэба палягаць на веды."
+        assert body["edits_count"] == 0
+    finally:
+        await db.execute("DELETE FROM lemmas WHERE id = ANY($1::int[])", ids)

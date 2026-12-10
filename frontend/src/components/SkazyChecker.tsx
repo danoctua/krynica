@@ -66,8 +66,14 @@ const CATEGORY_LABEL: Record<EditCategory, string> = {
   grammar: "граматыка",
   punctuation: "пунктуацыя",
   typo: "памылка друку",
+  usage: "ужыванне",
+  collocation: "спалучальнасць",
   other: "праўка",
 };
+
+function isUsageCategory(cat: EditCategory | null | undefined): boolean {
+  return cat === "usage" || cat === "collocation";
+}
 
 function scanTokenClasses(status: TextStatus, selected: boolean): string {
   const ring = selected ? "ring-2 ring-rust" : "";
@@ -306,19 +312,31 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
 
       <div className="flex flex-wrap items-center gap-1.5 text-sm">
         {selectedSeg.category && (
-          <span className="rounded bg-raised px-2 py-0.5 text-muted">
+          <span
+            className={`rounded px-2 py-0.5 ${
+              isUsageCategory(selectedSeg.category)
+                ? "border border-usage-border bg-usage-bg text-usage-fg"
+                : "bg-raised text-muted"
+            }`}
+          >
             {CATEGORY_LABEL[selectedSeg.category]}
           </span>
         )}
         {selectedSeg.verified !== null && (
           <span
             className={`rounded px-2 py-0.5 ${
-              selectedSeg.verified
-                ? "border border-yes-border bg-yes-bg text-yes-fg"
-                : "bg-raised text-muted"
+              selectedSeg.verified_by === "corpus"
+                ? "border border-usage-border bg-usage-bg text-usage-fg"
+                : selectedSeg.verified
+                  ? "border border-yes-border bg-yes-bg text-yes-fg"
+                  : "bg-raised text-muted"
             }`}
           >
-            {selectedSeg.verified ? "ёсць у слоўніках" : t.aiUnverified}
+            {selectedSeg.verified_by === "corpus"
+              ? t.skazyVerifiedCorpus
+              : selectedSeg.verified
+                ? "ёсць у слоўніках"
+                : t.aiUnverified}
           </span>
         )}
         {rolledBack[selectedSegIndex] && (
@@ -328,6 +346,28 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
 
       {selectedSeg.reason && <p className="leading-relaxed text-ink/90">{selectedSeg.reason}</p>}
 
+      {selectedSeg.evidence && (
+        <div className="flex flex-col gap-1.5 rounded-control border border-line bg-raised/70 p-2.5 text-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-muted">
+              БНК: <strong className="font-medium text-ink">{selectedSeg.evidence.query}</strong> (
+              {selectedSeg.evidence.total_count})
+            </span>
+            <a
+              href={selectedSeg.evidence.deep_link}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-rust hover:underline"
+            >
+              {t.skazyCorpusLink}
+            </a>
+          </div>
+          {selectedSeg.evidence.example && (
+            <p className="font-serif leading-snug text-ink/90">«{selectedSeg.evidence.example}»</p>
+          )}
+        </div>
+      )}
+
       <div className="flex items-center justify-end border-t border-line pt-2.5">
         {rolledBack[selectedSegIndex] ? (
           <button
@@ -336,7 +376,11 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
               setRolledBack((prev) => ({ ...prev, [selectedSegIndex]: false }));
               closePopup();
             }}
-            className="inline-flex min-h-9 items-center rounded-control border border-ai-border bg-ai-bg px-3.5 text-sm font-medium text-ai-fg hover:brightness-110"
+            className={`inline-flex min-h-9 items-center rounded-control border px-3.5 text-sm font-medium hover:brightness-110 ${
+              isUsageCategory(selectedSeg.category)
+                ? "border-usage-border bg-usage-bg text-usage-fg"
+                : "border-ai-border bg-ai-bg text-ai-fg"
+            }`}
           >
             {t.skazyReapply}
           </button>
@@ -582,9 +626,29 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
               {aiResult.edits_count === 0 ? (
                 <p className="text-sm text-yes-fg">{t.skazyNoEdits}</p>
               ) : (
-                <p className="text-sm text-muted">
-                  Націсніце на падкрэсленую праўку, каб праглядзець або адмяніць яе.
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-muted">
+                  <p>Націсніце на выдзеленую праўку, каб праглядзець або адмяніць яе.</p>
+                  {aiResult.segments.some(
+                    (s) => s.kind === "change" && isUsageCategory(s.category),
+                  ) && (
+                    <div className="flex flex-wrap items-center gap-3">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className="inline-block size-2.5 rounded-full border border-ai-border bg-ai-bg"
+                        />
+                        {t.skazyLegendBasic}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span
+                          aria-hidden="true"
+                          className="inline-block size-2.5 rounded-full border border-usage-border bg-usage-bg"
+                        />
+                        {t.skazyLegendUsage}
+                      </span>
+                    </div>
+                  )}
+                </div>
               )}
               <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-base leading-[1.85] text-ink md:text-lg">
                 {aiResult.segments.map((seg, idx) => {
@@ -593,6 +657,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                   }
                   const isRolledBack = Boolean(rolledBack[idx]);
                   const selected = idx === selectedSegIndex;
+                  const usageEdit = isUsageCategory(seg.category);
                   const shownText = isRolledBack
                     ? seg.original || "∅"
                     : seg.replacement || "∅";
@@ -606,12 +671,14 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                         setSelectedSegIndex(idx);
                         positionPopoverFor(e.currentTarget);
                       }}
-                      className={`inline break-words [overflow-wrap:anywhere] rounded-[3px] px-1 text-left transition-colors ${
-                        selected ? "ring-2 ring-rust" : ""
+                      className={`inline break-words [overflow-wrap:anywhere] text-left transition-colors ${
+                        selected ? (usageEdit ? "ring-2 ring-usage-fg/70" : "ring-2 ring-rust") : ""
                       } ${
                         isRolledBack
-                          ? "bg-line/45 text-ink underline decoration-muted/85 decoration-dashed decoration-2 underline-offset-4 hover:bg-line/70"
-                          : "bg-ai-bg font-medium text-ai-fg underline decoration-ai-border decoration-2 underline-offset-4 hover:brightness-110"
+                          ? "rounded-[3px] bg-line/45 px-1 text-ink underline decoration-muted/85 decoration-dashed decoration-2 underline-offset-4 hover:bg-line/70"
+                          : usageEdit
+                            ? "rounded-[4px] border border-usage-border bg-usage-bg px-1.5 font-medium text-usage-fg hover:brightness-110"
+                            : "rounded-[3px] bg-ai-bg px-1 font-medium text-ai-fg underline decoration-ai-border decoration-2 underline-offset-4 hover:brightness-110"
                       }`}
                     >
                       {shownText}

@@ -213,7 +213,18 @@ export type EditCategory =
   | "grammar"
   | "punctuation"
   | "typo"
+  | "usage"
+  | "collocation"
   | "other";
+
+export type VerificationSource = "dictionary" | "corpus" | "unverified";
+
+export interface SegmentEvidence {
+  query: string;
+  total_count: number;
+  deep_link: string;
+  example: string | null;
+}
 
 export interface TextToken {
   text: string;
@@ -238,6 +249,8 @@ export interface DiffSegment {
   category: EditCategory | null;
   reason: string | null;
   verified: boolean | null;
+  verified_by?: VerificationSource | null;
+  evidence?: SegmentEvidence | null;
 }
 
 export interface TextAiResponse {
