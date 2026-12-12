@@ -284,7 +284,7 @@ def test_deep_budgets_scale_with_statements():
         tokens=[],
         summary=TextScanSummary(total_words=3, ok=3, flagged=0),
     )
-    assert _deep_budgets("Еду на ровары.", short_scan) == (6, 12)
+    assert _deep_budgets("Еду на ровары.", short_scan) == (4, 8)
 
     long_text = ". ".join(f"Сказ нумар {i} пра новы ровар і прыгожы горад" for i in range(6)) + "."
     long_scan = TextScanResponse(
@@ -294,8 +294,8 @@ def test_deep_budgets_scale_with_statements():
         summary=TextScanSummary(total_words=48, ok=48, flagged=0),
     )
     max_suspects, max_queries = _deep_budgets(long_text, long_scan)
-    assert max_suspects > 6
-    assert max_queries == min(30, max_suspects * 2)
+    assert max_suspects > 4
+    assert max_queries == min(20, max_suspects * 2)
 
 
 def test_passes_be_orthography():
@@ -636,3 +636,93 @@ async def test_ai_check_text_deep_annotates_all_unknown_words_with_bnk_count(mak
     assert "«запрэчвае»: unknown;" in stage3_prompt
     assert "bnk_count=0" in stage3_prompt
     assert "Ровар месца!" == res.json()["corrected"]
+
+
+async def test_ai_check_text_deep_protects_acronyms_and_attested_oov_and_avoids_dup_corpus(
+    make_client,
+):
+    plan_reply = json.dumps(
+        {
+            "suspects": [
+                {
+                    "original_span": "ШІ",
+                    "lookup_query": "ші",
+                    "issue_type": "unknown_word",
+                    "candidates": ["ровар"],
+                },
+                {
+                    "original_span": "акаўнт",
+                    "lookup_query": "акаўнт",
+                    "issue_type": "unknown_word",
+                    "candidates": ["ровар"],
+                },
+                {
+                    "original_span": "па ровару",
+                    "lookup_query": "па ровар",
+                    "issue_type": "collocation",
+                    "candidates": ["на ровары"],
+                },
+            ],
+            "keywords": ["на ровар"],
+        },
+        ensure_ascii=False,
+    )
+    edit_reply = json.dumps(
+        {
+            "corrected_text": "Штучны ровар, на ровары!",
+            "edits": [
+                {
+                    "original": "ШІ",
+                    "replacement": "Штучны",
+                    "category": "other",
+                    "reason": "Расшыфроўка.",
+                },
+                {
+                    "original": "акаўнт",
+                    "replacement": "ровар",
+                    "category": "usage",
+                    "reason": "Пурызм.",
+                },
+                {
+                    "original": "па ровару",
+                    "replacement": "на ровары",
+                    "category": "collocation",
+                    "reason": "Натуральнае спалучэнне.",
+                    "suspect_index": 0,
+                    "candidate_index": 0,
+                },
+            ],
+        },
+        ensure_ascii=False,
+    )
+    stub = StubClient(plan_reply, edit_reply)
+    corpus = FakeCorpusClient(
+        by_word={
+            "акаўнт": {
+                "found_ids": [201],
+                "total_count": 284,
+                "sentences": [make_sentence_item(201, subcorpus="sajty")],
+            },
+            "па ровар": {"found_ids": [], "total_count": 0, "sentences": []},
+            "на ровар": {
+                "found_ids": [101],
+                "total_count": 81,
+                "sentences": [make_sentence_item(101)],
+            },
+        }
+    )
+    client = make_client(stub, corpus_client=corpus, ai_credits_per_week=5)
+
+    res = await client.post(
+        "/api/ai-check-text",
+        json={"text": "ШІ акаўнт, па ровару!", "standard": "official", "mode": "deep"},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    stage3_prompt = stub.prompts[1]
+    assert "«ШІ»: unknown" not in stage3_prompt
+    assert "«акаўнт»: unknown" not in stage3_prompt
+    assert "<evidence>" in stage3_prompt
+    assert "<corpus>" not in stage3_prompt
+    assert body["corrected"] == "ШІ акаўнт, на ровары!"
+    assert body["edits_count"] == 1

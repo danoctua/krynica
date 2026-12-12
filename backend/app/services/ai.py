@@ -216,6 +216,15 @@ class GeminiClient:
                 max_output_tokens=max_output_tokens,
             ),
         )
+        usage = getattr(response, "usage_metadata", None)
+        if usage is not None:
+            log.info(
+                "gemini usage schema=%s prompt=%s output=%s total=%s",
+                response_schema.__name__,
+                getattr(usage, "prompt_token_count", None),
+                getattr(usage, "candidates_token_count", None),
+                getattr(usage, "total_token_count", None),
+            )
         return response.text or ""
 
 
