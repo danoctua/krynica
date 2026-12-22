@@ -136,7 +136,7 @@ Check these high-frequency morphosyntactic & orthographic rules (even when every
   `meaning` = 2–6 word gloss from `<senses>`; `note=""` when `fits=true`).
 - `edits`: `{original, replacement, category, reason}` per real change (`category`:
   `russianism|polonism|ukrainianism|orthography|grammar|punctuation|typo|usage|other`; `reason`:
-  1 short neutral sentence in standard Belarusian 2008).
+  1 short neutral sentence in Belarusian matching `STANDARD`).
 - `corrected_text`: full text applying EVERY edit in `edits`, preserving formatting, whitespace,
   and line breaks.
 </output_rules>
@@ -318,7 +318,7 @@ Check these high-frequency morphosyntactic & orthographic rules (even when every
   `fits=true`).
 - `edits`: `{original, replacement, category, reason, suspect_index, candidate_index}` per real
   change (`category`: `russianism|polonism|ukrainianism|orthography|grammar|punctuation|typo|
-  usage|collocation|other`; `reason`: 1 short neutral sentence in standard Belarusian 2008).
+  usage|collocation|other`; `reason`: 1 short neutral sentence in Belarusian matching `STANDARD`).
 - `corrected_text`: full text applying EVERY edit in `edits`, preserving formatting, whitespace,
   and line breaks.
 </output_rules>
@@ -1463,13 +1463,14 @@ async def check_text_ai(
             final_prompt = "\n".join(prompt_parts)
 
         async with analyzer._slots:
+            attempt_prompt = final_prompt
             for attempt in (1, 2):
                 try:
                     raw = await asyncio.wait_for(
                         call_ai(
                             analyzer.client,
                             system_prompt,
-                            final_prompt,
+                            attempt_prompt,
                             response_schema=GeminiTextAnswer,
                             temperature=0.0,
                             max_output_tokens=max_tokens,
@@ -1482,9 +1483,21 @@ async def check_text_ai(
                     raise AiFailed from error
                 try:
                     answer = GeminiTextAnswer.model_validate_json(raw)
-                    break
                 except ValidationError:
                     log.warning("AI text answer did not match schema (attempt %s)", attempt)
+                    continue
+                if answer.edits and answer.corrected_text == text and attempt == 1:
+                    log.warning(
+                        "AI text answer listed edits without updating corrected_text; retrying"
+                    )
+                    attempt_prompt = (
+                        f"{final_prompt}\n<fix>You listed edits in `edits` but left "
+                        "`corrected_text` identical to `<text>`. Return `corrected_text` with "
+                        "every real edit applied, or return `edits: []` if no changes are "
+                        "needed.</fix>"
+                    )
+                    continue
+                break
             if answer is None:
                 raise AiFailed
     except (AiFailed, CorpusUnavailable):

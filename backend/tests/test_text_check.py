@@ -1226,3 +1226,44 @@ async def test_ai_check_text_uses_gemini_model_deep_only_in_deep_mode(make_clien
     )
     assert r_deep.status_code == 200, r_deep.text
     assert rec.models == [None, "deep-model", "deep-model"]
+
+
+async def test_ai_check_text_retries_when_edits_not_applied_to_corrected_text(make_client):
+    drifted = json.dumps(
+        {
+            "corrected_text": "Мейсца і ровар!",
+            "edits": [
+                {
+                    "original": "Мейсца",
+                    "replacement": "Месца",
+                    "category": "polonism",
+                    "reason": "Правільны варыянт — «месца».",
+                }
+            ],
+        },
+        ensure_ascii=False,
+    )
+    fixed = json.dumps(
+        {
+            "corrected_text": "Месца і ровар!",
+            "edits": [
+                {
+                    "original": "Мейсца",
+                    "replacement": "Месца",
+                    "category": "polonism",
+                    "reason": "Правільны варыянт — «месца».",
+                }
+            ],
+        },
+        ensure_ascii=False,
+    )
+    stub = StubClient(drifted, fixed)
+    client = make_client(stub, ai_credits_per_week=5)
+    res = await client.post(
+        "/api/ai-check-text",
+        json={"text": "Мейсца і ровар!", "standard": "official", "mode": "simple"},
+    )
+    assert res.status_code == 200, res.text
+    assert len(stub.prompts) == 2
+    assert "<fix>" in stub.prompts[1]
+    assert res.json()["corrected"] == "Месца і ровар!"
