@@ -202,11 +202,13 @@ class GeminiClient:
         response_schema: type[BaseModel] = GeminiAnswer,
         temperature: float = 0.15,
         max_output_tokens: int = 900,
+        model: str | None = None,
     ) -> str:
         from google.genai import types
 
+        effective_model = model or self.model
         response = await self._client.aio.models.generate_content(
-            model=self.model,
+            model=effective_model,
             contents=contents,
             config=types.GenerateContentConfig(
                 system_instruction=system,
@@ -219,7 +221,8 @@ class GeminiClient:
         usage = getattr(response, "usage_metadata", None)
         if usage is not None:
             log.info(
-                "gemini usage schema=%s prompt=%s output=%s total=%s",
+                "gemini usage model=%s schema=%s prompt=%s output=%s total=%s",
+                effective_model,
                 response_schema.__name__,
                 getattr(usage, "prompt_token_count", None),
                 getattr(usage, "candidates_token_count", None),
@@ -236,6 +239,7 @@ async def call_ai(
     response_schema: type[BaseModel] = GeminiAnswer,
     temperature: float = 0.15,
     max_output_tokens: int = 600,
+    model: str | None = None,
 ) -> str:
     structured = getattr(client, "generate_structured", None)
     if structured is not None:
@@ -245,6 +249,7 @@ async def call_ai(
             response_schema=response_schema,
             temperature=temperature,
             max_output_tokens=max_output_tokens,
+            model=model,
         )
     return await client.generate(system, contents)
 
@@ -269,6 +274,7 @@ class FakeClient:
         response_schema: type[BaseModel] = GeminiAnswer,
         temperature: float = 0.15,
         max_output_tokens: int = 900,
+        model: str | None = None,
     ) -> str:
         self.calls += 1
         await asyncio.sleep(self.delay)

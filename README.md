@@ -134,6 +134,7 @@ fake AI answers, build the frontend, serve it on port 3100 and drive it in Chrom
 | `ALLOWED_ORIGINS` | `http://localhost:3000` | CORS origins, comma-separated |
 | `GEMINI_API_KEY` | empty | AI analysis answers 503 without it |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | |
+| `GEMINI_MODEL_DEEP` | empty | optional model override for deep text review (defaults to `GEMINI_MODEL`) |
 | `GEMINI_FAKE`, `GEMINI_FAKE_DELAY_MS` | `false`, `0` | canned answers for local testing |
 | `AI_CREDITS_PER_WEEK` | `10` | uncached AI breakdowns per visitor per week (Monday 00:00 UTC); stored answers are free |
 | `AI_GLOBAL_PER_DAY` | `500` | uncached AI calls in total per UTC day |

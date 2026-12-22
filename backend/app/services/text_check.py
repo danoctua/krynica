@@ -1210,6 +1210,9 @@ async def check_text_ai(
     try:
         system_prompt = TEXT_SYSTEM_INSTRUCTION
         final_prompt = base_prompt
+        deep_model = (
+            (analyzer.settings.gemini_model_deep.strip() or None) if mode == "deep" else None
+        )
 
         if mode == "deep" and corpus is not None:
             max_suspects, max_corpus_queries = _deep_budgets(text, scan)
@@ -1225,6 +1228,7 @@ async def check_text_ai(
                             response_schema=DeepUsagePlan,
                             temperature=0.0,
                             max_output_tokens=stage1_tokens,
+                            model=deep_model,
                         ),
                         analyzer.settings.gemini_timeout,
                     )
@@ -1442,6 +1446,7 @@ async def check_text_ai(
                             response_schema=GeminiTextAnswer,
                             temperature=0.0,
                             max_output_tokens=max_tokens,
+                            model=deep_model,
                         ),
                         analyzer.settings.gemini_timeout,
                     )

@@ -1164,3 +1164,65 @@ async def test_text_scan_flags_missing_and_misplaced_yo(client, db):
         assert toks["мёсца"]["suggestions"] == ["месца"]
     finally:
         await db.execute("DELETE FROM lemmas WHERE id = ANY($1::int[])", inserted_lemmas)
+
+
+async def test_ai_check_text_uses_gemini_model_deep_only_in_deep_mode(make_client):
+    class RecordingClient:
+        model = "base-model"
+
+        def __init__(self, replies):
+            self.replies = list(replies)
+            self.models: list[str | None] = []
+
+        async def generate(self, system: str, contents: str) -> str:
+            raise AssertionError("expected generate_structured")
+
+        async def generate_structured(
+            self,
+            system: str,
+            contents: str,
+            *,
+            response_schema=None,
+            temperature: float = 0.0,
+            max_output_tokens: int = 900,
+            model: str | None = None,
+        ) -> str:
+            self.models.append(model)
+            return self.replies.pop(0)
+
+    simple_reply = json.dumps(
+        {"corrected_text": "Ровар!", "edits": []}, ensure_ascii=False
+    )
+    plan_reply = json.dumps({"suspects": [], "keywords": ["ровар"]}, ensure_ascii=False)
+    deep_reply = json.dumps(
+        {"corrected_text": "Ровар!", "edits": []}, ensure_ascii=False
+    )
+    rec = RecordingClient([simple_reply, plan_reply, deep_reply])
+    corpus = FakeCorpusClient(
+        by_word={
+            "ровар": {
+                "found_ids": [101],
+                "total_count": 42,
+                "sentences": [make_sentence_item(101)],
+            }
+        }
+    )
+    client = make_client(
+        rec,
+        corpus_client=corpus,
+        gemini_model="base-model",
+        gemini_model_deep="deep-model",
+        ai_credits_per_week=10,
+    )
+
+    r_simple = await client.post(
+        "/api/ai-check-text",
+        json={"text": "Ровар!", "standard": "official", "mode": "simple"},
+    )
+    assert r_simple.status_code == 200, r_simple.text
+    r_deep = await client.post(
+        "/api/ai-check-text",
+        json={"text": "Ровар!", "standard": "official", "mode": "deep"},
+    )
+    assert r_deep.status_code == 200, r_deep.text
+    assert rec.models == [None, "deep-model", "deep-model"]

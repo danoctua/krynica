@@ -15,6 +15,7 @@ class Settings(DatabaseSettings):
 
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.8-flash"
+    gemini_model_deep: str = ""
     gemini_timeout: float = 20.0
     # Local testing only: answer AI requests with canned data instead of calling Gemini.
     gemini_fake: bool = False
