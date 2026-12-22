@@ -1,9 +1,11 @@
 import json
 
-from app.schemas import TextScanResponse, TextScanSummary
+from app.schemas import TextScanResponse, TextScanSummary, TextToken
 from app.services.corpus import CorpusUnavailable
 from app.services.text_check import (
+    MAX_LONG_PROMPT_SENSES_CHARS,
     GeminiTextEdit,
+    LocalWordEvidence,
     _deep_budgets,
     _fetch_local_evidence,
     _format_senses_block,
@@ -1114,10 +1116,80 @@ async def test_ai_check_text_deep_keeps_wrong_sense_even_with_high_bnk_hits(make
         # Stage 2 did NOT drop the wrong_sense suspect despite 4316 teksty hits on мова.
         assert "<evidence>" in stub.prompts[1]
         assert "candidate [0]: «з языком»" in stub.prompts[1]
-        # Stage 3 did not duplicate мовай in <senses> since it is in <evidence>.
-        assert "«мовай» (мова):" not in stub.prompts[1]
+        # Stage 3 omits redundant <senses> (Stage 1 already checked senses into <evidence>).
+        assert "<senses>" not in stub.prompts[1]
     finally:
         await db.execute("DELETE FROM lemmas WHERE id = ANY($1::int[])", inserted_lemmas)
+
+
+def test_format_senses_block_prioritizes_nouns_and_compacts_long_texts():
+    filler = [
+        TextToken(text=f"прыслоўе{i}", is_word=True, key=f"прыслоўе{i}", status="ok")
+        for i in range(18)
+    ]
+    tokens = [
+        TextToken(text="дастаткова", is_word=True, key="дастаткова", status="ok"),
+        TextToken(text="пачаў", is_word=True, key="пачаць", status="ok"),
+        *filler,
+        TextToken(text="зельц", is_word=True, key="зельц", status="ok"),
+    ]
+    scan = TextScanResponse(
+        text="...",
+        standard="official",
+        tokens=tokens,
+        summary=TextScanSummary(total_words=100, ok=100, flagged=0),
+    )
+    local_ev = {
+        "дастаткова": LocalWordEvidence(
+            word="дастаткова",
+            in_standard=True,
+            lemmas=["дастаткова"],
+            senses=["У неабходнай колькасці." + " а" * 40],
+            examples=["Дастаткова часу."],
+            content_poses={"adverb"},
+            distinct_non_proper_forms={("дастаткова", "adverb")},
+            total_senses_count=1,
+        ),
+        "пачаць": LocalWordEvidence(
+            word="пачаць",
+            in_standard=True,
+            lemmas=["пачаць"],
+            senses=["Прыступіць да выканання чаго-н." + " б" * 40],
+            examples=["Пачаць працу."],
+            content_poses={"verb"},
+            distinct_non_proper_forms={("пачаць", "verb")},
+            total_senses_count=4,
+        ),
+        "зельц": LocalWordEvidence(
+            word="зельц",
+            in_standard=True,
+            lemmas=["зельц"],
+            senses=["Каўбасны выраб з мяса і языкоў."],
+            examples=["Хатні з."],
+            content_poses={"noun"},
+            distinct_non_proper_forms={("зельц", "noun")},
+            total_senses_count=1,
+            genders={"m"},
+        ),
+    }
+    for i in range(18):
+        k = f"прыслоўе{i}"
+        local_ev[k] = LocalWordEvidence(
+            word=k,
+            in_standard=True,
+            lemmas=[k],
+            senses=["Доўгае тлумачэнне прыслоўя для праверкі ліміту." + " в" * 30],
+            examples=["Прыклад."],
+            content_poses={"adverb"},
+            distinct_non_proper_forms={(k, "adverb")},
+            total_senses_count=1,
+        )
+
+    block = _format_senses_block(scan, local_ev)
+    assert block is not None
+    assert len(block) <= MAX_LONG_PROMPT_SENSES_CHARS
+    assert "[прыкл.:" not in block
+    assert "«зельц» [м.р.]: Каўбасны выраб з мяса і языкоў." in block
 
 
 async def test_text_scan_flags_missing_and_misplaced_yo(client, db):
