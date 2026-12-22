@@ -84,6 +84,7 @@ pravapis="A1957, A2008,A2008">
 def test_grammardb_inherits_and_splits_orthography():
     paradigm = grammardb.parse_paradigm(etree.fromstring(PARADIGM))
     assert paradigm.pos == "noun"
+    assert paradigm.gender == "f"
     first, second = paradigm.variants
     assert first.pravapis == {"A1957", "A2008"}
     assert first.slouniki == {"piskunou2012"}
@@ -101,6 +102,7 @@ def test_rows_split_variant_spellings_and_mark_legacy():
     forms = list(data.add_paradigm(grammardb.parse_paradigm(etree.fromstring(PARADIGM))))
     current, legacy = data.lemmas
     assert current.in_official and not current.official_legacy
+    assert {"source": "grammar", "gender": "f"} in current.sources_json()
     assert legacy.official_legacy and not legacy.in_official
     standards = {(f[0], f[2]) for f in forms}
     assert ("аўдыясістэма", "official") in standards

@@ -36,6 +36,7 @@ class LemmaRow:
     senses: list[str] = field(default_factory=list)
     examples: list[str] = field(default_factory=list)
     etymology: str | None = None
+    gender: str | None = None
 
     def sources_json(self) -> list[dict]:
         entries = []
@@ -57,6 +58,8 @@ class LemmaRow:
             entries.append(defn_entry)
         if self.etymology:
             entries.append({"source": "esbm", "etymology": self.etymology})
+        if self.gender:
+            entries.append({"source": "grammar", "gender": self.gender})
         return entries
 
 
@@ -202,6 +205,7 @@ class Dataset:
                 sources=sources,
                 note=note,
                 unmarked=not marked,
+                gender=paradigm.gender,
             )
             for (form_key, standard), (tags, display) in forms.items():
                 yield form_key, row.id, standard, ",".join(tags) or None, display

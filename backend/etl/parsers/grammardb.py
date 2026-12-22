@@ -31,6 +31,16 @@ class ParadigmRec:
     lemma: str
     pos: str | None
     variants: list[VariantRec]
+    gender: str | None = None
+
+
+GENDER = {
+    "M": "m",
+    "F": "f",
+    "N": "n",
+    "P": "p",
+    "S": "c",
+}
 
 
 POS = {
@@ -70,6 +80,12 @@ def part_of_speech(tag: str | None) -> str | None:
     return POS.get(tag[0])
 
 
+def noun_gender(tag: str | None) -> str | None:
+    if tag and tag.startswith("N") and not tag.startswith("NP") and len(tag) >= 6:
+        return GENDER.get(tag[5])
+    return None
+
+
 def parse_paradigm(element) -> ParadigmRec:
     variants = []
     tag = element.get("tag")
@@ -97,7 +113,12 @@ def parse_paradigm(element) -> ParadigmRec:
             )
         )
         tag = tag or v.get("tag")
-    return ParadigmRec(lemma=element.get("lemma"), pos=part_of_speech(tag), variants=variants)
+    return ParadigmRec(
+        lemma=element.get("lemma"),
+        pos=part_of_speech(tag),
+        variants=variants,
+        gender=noun_gender(tag),
+    )
 
 
 def parse_file(path: Path) -> Iterator[ParadigmRec]:

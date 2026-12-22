@@ -748,7 +748,8 @@ async def test_format_senses_block_includes_content_and_skips_homographs(make_cl
                             "source": "tsblm2022",
                             "definition": "Каўбасны выраб з мяса і языкоў.",
                             "examples": ["Хатні з."],
-                        }
+                        },
+                        {"source": "grammar", "gender": "m"},
                     ],
                     ensure_ascii=False,
                 ),
@@ -762,7 +763,8 @@ async def test_format_senses_block_includes_content_and_skips_homographs(make_cl
                         {
                             "source": "tsblm2022",
                             "senses": ["Сродак зносін паміж людзьмі.", "Здольнасць гаварыць."],
-                        }
+                        },
+                        {"source": "grammar", "gender": "f"},
                     ],
                     ensure_ascii=False,
                 ),
@@ -849,8 +851,8 @@ async def test_format_senses_block_includes_content_and_skips_homographs(make_cl
             block = _format_senses_block(scan, local_ev)
 
         assert block is not None
-        assert "«зельц»: Каўбасны выраб з мяса і языкоў. [прыкл.: Хатні з.]" in block
-        assert "«мовай» (мова): Сродак зносін паміж людзьмі.; Здольнасць гаварыць." in block
+        assert "«зельц» [м.р.]: Каўбасны выраб з мяса і языкоў. [прыкл.: Хатні з.]" in block
+        assert "«мовай» (мова, ж.р.): Сродак зносін паміж людзьмі.; Здольнасць гаварыць." in block
         assert "«прайсці»: Значэнне 1.; Значэнне 2.; Значэнне 3. (і інш. знач.)" in block
         assert "«паміж»" not in block
         assert "«Менск»" not in block

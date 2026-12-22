@@ -760,6 +760,7 @@ def _passes_be_orthography(word: str, standard: Standard) -> bool:
 
 
 _CONTENT_POS = frozenset({"noun", "verb", "adjective", "adverb"})
+_GENDER_LABELS = {"m": "м.р.", "f": "ж.р.", "n": "н.р.", "p": "мн.", "c": "агульн."}
 MAX_PROMPT_SENSES = 20
 MAX_PROMPT_SENSES_CHARS = 2200
 
@@ -777,6 +778,7 @@ class LocalWordEvidence:
     distinct_non_proper_forms: set[tuple[str, str | None]] = field(default_factory=set)
     has_crossref_def: bool = False
     total_senses_count: int = 0
+    genders: set[str] = field(default_factory=set)
 
 
 def _extract_lemma_snippets(row: Lemma, ev: LocalWordEvidence) -> None:
@@ -787,6 +789,9 @@ def _extract_lemma_snippets(row: Lemma, ev: LocalWordEvidence) -> None:
     if row.pos in _CONTENT_POS:
         ev.content_poses.add(row.pos)
     for entry in row.sources_json:
+        gender = entry.get("gender")
+        if isinstance(gender, str) and gender in _GENDER_LABELS:
+            ev.genders.add(gender)
         defn = entry.get("definition")
         if isinstance(defn, str) and defn:
             if defn.strip().lower().startswith("гл."):
@@ -852,8 +857,14 @@ def _format_senses_block(
                 ex = ex[:80] + "…"
             summary += f" [прыкл.: {ex}]"
         lemma = ev.lemmas[0] if ev.lemmas else key
+        gender_label = _GENDER_LABELS[next(iter(ev.genders))] if len(ev.genders) == 1 else None
         if tok.text.lower() == lemma:
-            line = f"«{tok.text}»: {summary}"
+            if gender_label:
+                line = f"«{tok.text}» [{gender_label}]: {summary}"
+            else:
+                line = f"«{tok.text}»: {summary}"
+        elif gender_label:
+            line = f"«{tok.text}» ({lemma}, {gender_label}): {summary}"
         else:
             line = f"«{tok.text}» ({lemma}): {summary}"
         next_chars = total_chars + len(line) + (1 if lines else 0)
@@ -1077,7 +1088,12 @@ def _format_evidence_block(
             k = _safe_key(w)
             ev = local_ev.get(k) if k else None
             if ev and ev.definitions:
-                lines.append(f"  local_def({k}): {'; '.join(ev.definitions)}")
+                g_tag = (
+                    f" [{_GENDER_LABELS[next(iter(ev.genders))]}]"
+                    if len(ev.genders) == 1
+                    else ""
+                )
+                lines.append(f"  local_def({k}){g_tag}: {'; '.join(ev.definitions)}")
             if ev and ev.examples:
                 lines.append(f"  local_ex({k}): {ev.examples[0][:100]}")
         if orig_pair:
@@ -1094,7 +1110,12 @@ def _format_evidence_block(
                     k = _safe_key(w)
                     ev = local_ev.get(k) if k else None
                     if ev and ev.definitions:
-                        lines.append(f"    local_def({k}): {'; '.join(ev.definitions)}")
+                        g_tag = (
+                            f" [{_GENDER_LABELS[next(iter(ev.genders))]}]"
+                            if len(ev.genders) == 1
+                            else ""
+                        )
+                        lines.append(f"    local_def({k}){g_tag}: {'; '.join(ev.definitions)}")
                     if ev and ev.examples:
                         lines.append(f"    local_ex({k}): {ev.examples[0][:100]}")
                 if cand_resp is not None:

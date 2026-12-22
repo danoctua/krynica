@@ -65,6 +65,7 @@ async def test_legacy_and_nonstandard(db):
 async def test_gloss_and_sources(db):
     (row,) = await lemma(db, "ровар")
     assert '"gloss": "велосипед"' in row["sources_json"]
+    assert '"gender": "m"' in row["sources_json"]
     assert "tarask2005" in row["sources_json"]
     assert await db.fetchval("SELECT count(*) FROM sources") >= 15
 
