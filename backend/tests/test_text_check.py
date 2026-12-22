@@ -1116,3 +1116,49 @@ async def test_ai_check_text_deep_keeps_wrong_sense_even_with_high_bnk_hits(make
         assert "«мовай» (мова):" not in stub.prompts[1]
     finally:
         await db.execute("DELETE FROM lemmas WHERE id = ANY($1::int[])", inserted_lemmas)
+
+
+async def test_text_scan_flags_missing_and_misplaced_yo(client, db):
+    inserted_lemmas: list[int] = []
+    try:
+        rows = [
+            ("сё́ння", "сёння", "adverb"),
+            ("жыццё́", "жыццё", "noun"),
+            ("ле́с", "лес", "noun"),
+            ("лё́с", "лёс", "noun"),
+            ("ме́сца", "месца", "noun"),
+            ("і", "і", "conjunction"),
+        ]
+        for disp, norm, pos in rows:
+            lid = await db.fetchval(
+                "INSERT INTO lemmas (lemma_display, lemma_normalized, lang, pos, in_official, "
+                "official_legacy, in_classical, sources_json) "
+                "VALUES ($1, $2, 'be', $3, true, false, false, '[]'::jsonb) RETURNING id",
+                disp,
+                norm,
+                pos,
+            )
+            inserted_lemmas.append(lid)
+
+        res = await client.post(
+            "/api/text-scan",
+            json={
+                "text": "Сення жыцце і лес і лёс і мёсца",
+                "standard": "official",
+            },
+        )
+        assert res.status_code == 200, res.text
+        toks = {t["text"]: t for t in res.json()["tokens"] if t["is_word"]}
+        assert toks["Сення"]["status"] == "nonstandard"
+        assert toks["Сення"]["note"] == "прапушчана літара «ё»"
+        assert toks["Сення"]["suggestions"] == ["Сёння"]
+        assert toks["жыцце"]["status"] == "nonstandard"
+        assert toks["жыцце"]["note"] == "прапушчана літара «ё»"
+        assert toks["жыцце"]["suggestions"] == ["жыццё"]
+        assert toks["лес"]["status"] == "ok"
+        assert toks["лёс"]["status"] == "ok"
+        assert toks["мёсца"]["status"] == "nonstandard"
+        assert toks["мёсца"]["note"] == "памылка з літарай «ё» / «е»"
+        assert toks["мёсца"]["suggestions"] == ["месца"]
+    finally:
+        await db.execute("DELETE FROM lemmas WHERE id = ANY($1::int[])", inserted_lemmas)

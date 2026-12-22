@@ -278,6 +278,17 @@ def _safe_key(word: str) -> str | None:
         return None
 
 
+def _match_case(template: str, target: str) -> str:
+    if template.isupper() and len(template) > 1:
+        return target.upper()
+    if template[:1].isupper():
+        return target[:1].upper() + target[1:]
+    return target
+
+
+_YO_NOTES = frozenset({"прапушчана літара «ё»", "памылка з літарай «ё» / «е»"})
+
+
 async def scan_text(
     session: AsyncSession, text: str, standard: Standard = "official"
 ) -> TextScanResponse:
@@ -291,6 +302,15 @@ async def scan_text(
     loose_map: dict[str, list[Lemma]] = {}
     form_map: dict[str, set[str]] = {}
     form_lemmas: dict[str, list[Lemma]] = {}
+    exact_lemmas: dict[str, list[Lemma]] = {}
+    exact_form_stds: dict[str, set[str]] = {}
+    loose_chosen_forms: dict[str, list[str]] = {}
+
+    def _record_chosen_form(exact_form: str) -> None:
+        lk = loose(exact_form)
+        bucket = loose_chosen_forms.setdefault(lk, [])
+        if exact_form not in bucket:
+            bucket.append(exact_form)
 
     if unique_keys:
         lookup_keys = list(unique_keys)
@@ -308,6 +328,10 @@ async def scan_text(
         ).all()
         for row in lemma_rows:
             loose_map.setdefault(loose(row.lemma_normalized), []).append(row)
+            if row.lang == "be":
+                exact_lemmas.setdefault(row.lemma_normalized, []).append(row)
+                if row.in_official if standard == "official" else row.in_classical:
+                    _record_chosen_form(row.lemma_normalized)
 
         wf_rows = (
             await session.execute(
@@ -323,6 +347,16 @@ async def scan_text(
             lk = loose(form_norm)
             form_map.setdefault(lk, set()).add(wf_std)
             form_lemmas.setdefault(lk, []).append(lemma)
+            exact_form_stds.setdefault(form_norm, set()).add(wf_std)
+            if lemma.lang == "be" and wf_std == standard:
+                _record_chosen_form(form_norm)
+
+    def _exact_in_chosen(k: str) -> bool:
+        be_exact = [r for r in exact_lemmas.get(k, []) if r.lang == "be"]
+        has_exact_lemma = any(
+            (r.in_official if standard == "official" else r.in_classical) for r in be_exact
+        )
+        return has_exact_lemma or (standard in exact_form_stds.get(k, set()))
 
     def _key_info(k: str) -> tuple[bool, bool, bool, bool, list[Lemma]]:
         lk = loose(k)
@@ -349,7 +383,15 @@ async def scan_text(
             key_info["у" + key[1:]] = (u_in_chosen, u_be_lemmas)
 
         if in_chosen:
-            verdicts[key] = ("ok", None, [])
+            if _exact_in_chosen(key):
+                verdicts[key] = ("ok", None, [])
+            else:
+                cands = [c for c in loose_chosen_forms.get(loose(key), []) if c != key][:3]
+                if "ё" not in key and any("ё" in c for c in cands):
+                    note = "прапушчана літара «ё»"
+                else:
+                    note = "памылка з літарай «ё» / «е»"
+                verdicts[key] = ("nonstandard", note, cands)
             continue
 
         if in_other:
@@ -429,8 +471,19 @@ async def scan_text(
                         status = "wrong_standard"
                         note = "у афіцыйным правапісе ўласныя імёны пішуцца з «У»"
                         sug = [_swap_initial_u(piece, to_short=False)]
-                    else:
+                    elif _exact_in_chosen(u_key):
                         status, note, sug = "ok", None, []
+                    else:
+                        cands = [
+                            c for c in loose_chosen_forms.get(loose(u_key), []) if c != u_key
+                        ][:3]
+                        status = "nonstandard"
+                        note = (
+                            "прапушчана літара «ё»"
+                            if "ё" not in u_key and any("ё" in c for c in cands)
+                            else "памылка з літарай «ё» / «е»"
+                        )
+                        sug = [_swap_initial_u(_match_case(piece, c), to_short=True) for c in cands]
                 else:
                     status = "nonstandard"
                     note = "у пачатку сказа, пасля зычнага ці знака прыпынку пішацца «у»"
@@ -445,6 +498,9 @@ async def scan_text(
                 status = "nonstandard"
                 note = "пасля галоснага пішацца «ў»"
                 sug = [_swap_initial_u(piece, to_short=True)]
+
+        if status == "nonstandard" and note in _YO_NOTES and sug:
+            sug = [_match_case(piece, s) for s in sug]
 
         if status == "ok":
             ok_count += 1
