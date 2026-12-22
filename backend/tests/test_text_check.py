@@ -5,8 +5,11 @@ from app.services.corpus import CorpusUnavailable
 from app.services.text_check import (
     GeminiTextEdit,
     _deep_budgets,
+    _fetch_local_evidence,
+    _format_senses_block,
     _passes_be_orthography,
     build_diff_segments,
+    scan_text,
     text_ai_cost,
     tokenize,
 )
@@ -635,6 +638,8 @@ async def test_ai_check_text_deep_annotates_all_unknown_words_with_bnk_count(mak
     stage3_prompt = stub.prompts[1]
     assert "«запрэчвае»: unknown;" in stage3_prompt
     assert "bnk_count=0" in stage3_prompt
+    # Self-identical suspect candidate (ровар -> ровар) is dropped from <evidence>.
+    assert "<evidence>" not in stage3_prompt
     assert "Ровар месца!" == res.json()["corrected"]
 
 
@@ -726,3 +731,388 @@ async def test_ai_check_text_deep_protects_acronyms_and_attested_oov_and_avoids_
     assert "<corpus>" not in stage3_prompt
     assert body["corrected"] == "ШІ акаўнт, на ровары!"
     assert body["edits_count"] == 1
+
+
+async def test_format_senses_block_includes_content_and_skips_homographs(make_client, db):
+    client = make_client(StubClient())
+    inserted_lemmas: list[int] = []
+    try:
+        rows = [
+            (
+                "зе́льц",
+                "зельц",
+                "noun",
+                json.dumps(
+                    [
+                        {
+                            "source": "tsblm2022",
+                            "definition": "Каўбасны выраб з мяса і языкоў.",
+                            "examples": ["Хатні з."],
+                        }
+                    ],
+                    ensure_ascii=False,
+                ),
+            ),
+            (
+                "мо́ва",
+                "мова",
+                "noun",
+                json.dumps(
+                    [
+                        {
+                            "source": "tsblm2022",
+                            "senses": ["Сродак зносін паміж людзьмі.", "Здольнасць гаварыць."],
+                        }
+                    ],
+                    ensure_ascii=False,
+                ),
+            ),
+            (
+                "прайсці́",
+                "прайсці",
+                "verb",
+                json.dumps(
+                    [
+                        {
+                            "source": "tsblm2022",
+                            "senses": ["Значэнне 1.", "Значэнне 2.", "Значэнне 3.", "Значэнне 4."],
+                        }
+                    ],
+                    ensure_ascii=False,
+                ),
+            ),
+            (
+                "узя́ць",
+                "узяць",
+                "verb",
+                json.dumps(
+                    [{"source": "tsblm2022", "definition": "гл. браць."}],
+                    ensure_ascii=False,
+                ),
+            ),
+            (
+                "памі́ж",
+                "паміж",
+                "preposition",
+                json.dumps(
+                    [{"source": "tsblm2022", "definition": "Прыназоўнік прасторы."}],
+                    ensure_ascii=False,
+                ),
+            ),
+            (
+                "Ме́нск",
+                "менск",
+                "proper",
+                json.dumps(
+                    [{"source": "tsblm2022", "definition": "Сталіца."}],
+                    ensure_ascii=False,
+                ),
+            ),
+            # Stress homographs must be excluded so a single-homograph definition isn't emitted.
+            (
+                "га́дзіна",
+                "гадзіна",
+                "noun",
+                json.dumps(
+                    [{"source": "tsblm2022", "definition": "Тое, што і гадзюка."}],
+                    ensure_ascii=False,
+                ),
+            ),
+            ("гадзі́на", "гадзіна", "noun", "[]"),
+        ]
+        for disp, norm, pos, sj in rows:
+            lid = await db.fetchval(
+                "INSERT INTO lemmas (lemma_display, lemma_normalized, lang, pos, in_official, "
+                "official_legacy, in_classical, sources_json) "
+                "VALUES ($1, $2, 'be', $3, true, false, false, $4::jsonb) RETURNING id",
+                disp,
+                norm,
+                pos,
+                sj,
+            )
+            inserted_lemmas.append(lid)
+            if norm == "мова":
+                await db.execute(
+                    "INSERT INTO wordforms (form_normalized, lemma_id, standard) "
+                    "VALUES ('мовай', $1, 'official')",
+                    lid,
+                )
+
+        async with client._transport.app.state.sessions() as session:
+            text = "зельц паміж Менск гадзіна прайсці узяць мовай"
+            scan = await scan_text(session, text, "official")
+            local_ev = await _fetch_local_evidence(
+                session,
+                ["зельц", "паміж", "менск", "гадзіна", "прайсці", "узяць", "мовай"],
+                "official",
+            )
+            block = _format_senses_block(scan, local_ev)
+
+        assert block is not None
+        assert "«зельц»: Каўбасны выраб з мяса і языкоў. [прыкл.: Хатні з.]" in block
+        assert "«мовай» (мова): Сродак зносін паміж людзьмі.; Здольнасць гаварыць." in block
+        assert "«прайсці»: Значэнне 1.; Значэнне 2.; Значэнне 3. (і інш. знач.)" in block
+        assert "«паміж»" not in block
+        assert "«Менск»" not in block
+        assert "«гадзіна»" not in block
+        assert "«узяць»" not in block
+        assert "гадзюка" not in block
+    finally:
+        await db.execute("DELETE FROM lemmas WHERE id = ANY($1::int[])", inserted_lemmas)
+
+
+async def test_ai_check_text_simple_catches_wrong_sense_with_senses_block(make_client, db):
+    inserted_lemmas: list[int] = []
+    try:
+        rows = [
+            (
+                "зе́льц",
+                "зельц",
+                "noun",
+                json.dumps(
+                    [{"source": "tsblm2022", "definition": "Каўбасны выраб з мяса і языкоў."}],
+                    ensure_ascii=False,
+                ),
+            ),
+            (
+                "мо́ва",
+                "мова",
+                "noun",
+                json.dumps(
+                    [{"source": "tsblm2022", "definition": "Сродак зносін паміж людзьмі."}],
+                    ensure_ascii=False,
+                ),
+            ),
+            (
+                "язы́к",
+                "язык",
+                "noun",
+                json.dumps(
+                    [{"source": "tsblm2022", "definition": "Рухомы орган у ротавай поласці."}],
+                    ensure_ascii=False,
+                ),
+            ),
+            ("з", "з", "preposition", "[]"),
+        ]
+        for disp, norm, pos, sj in rows:
+            lid = await db.fetchval(
+                "INSERT INTO lemmas (lemma_display, lemma_normalized, lang, pos, in_official, "
+                "official_legacy, in_classical, sources_json) "
+                "VALUES ($1, $2, 'be', $3, true, false, false, $4::jsonb) RETURNING id",
+                disp,
+                norm,
+                pos,
+                sj,
+            )
+            inserted_lemmas.append(lid)
+            if norm == "мова":
+                await db.execute(
+                    "INSERT INTO wordforms (form_normalized, lemma_id, standard) "
+                    "VALUES ('мовай', $1, 'official')",
+                    lid,
+                )
+            if norm == "язык":
+                await db.execute(
+                    "INSERT INTO wordforms (form_normalized, lemma_id, standard) "
+                    "VALUES ('языком', $1, 'official')",
+                    lid,
+                )
+
+        edit_reply = json.dumps(
+            {
+                "sense_checks": [
+                    {"word": "зельц", "fits": True, "note": ""},
+                    {
+                        "word": "мовай",
+                        "fits": False,
+                        "note": "Means language, not anatomical tongue in food.",
+                    },
+                ],
+                "edits": [
+                    {
+                        "original": "мовай",
+                        "replacement": "языком",
+                        "category": "usage",
+                        "reason": "У кулінарным значэнні правільна «язык», а не «мова».",
+                    }
+                ],
+                "corrected_text": "зельц з языком",
+            },
+            ensure_ascii=False,
+        )
+        stub = StubClient(edit_reply)
+        client = make_client(stub, ai_credits_per_week=5)
+        res = await client.post(
+            "/api/ai-check-text",
+            json={"text": "зельц з мовай", "standard": "official", "mode": "simple"},
+        )
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["corrected"] == "зельц з языком"
+        changes = [s for s in body["segments"] if s["kind"] == "change"]
+        assert len(changes) == 1
+        assert changes[0]["category"] == "usage"
+        assert changes[0]["verified"] is True
+        assert changes[0]["verified_by"] == "dictionary"
+        (sent_prompt,) = stub.prompts
+        assert "<senses>" in sent_prompt
+        assert "«мовай» (мова): Сродак зносін паміж людзьмі." in sent_prompt
+        assert "«зельц»: Каўбасны выраб з мяса і языкоў." in sent_prompt
+
+        # Unverified replacement of a dictionary-ok word is still reverted in simple mode.
+        bad_reply = json.dumps(
+            {
+                "sense_checks": [],
+                "edits": [
+                    {
+                        "original": "мовай",
+                        "replacement": "няіснымсловам",
+                        "category": "usage",
+                        "reason": "Выдуманае слова.",
+                    }
+                ],
+                "corrected_text": "зельц з няіснымсловам",
+            },
+            ensure_ascii=False,
+        )
+        bad_client = make_client(StubClient(bad_reply), ai_credits_per_week=5)
+        bad_res = await bad_client.post(
+            "/api/ai-check-text",
+            json={"text": "зельц з мовай", "standard": "official", "mode": "simple"},
+        )
+        assert bad_res.status_code == 200, bad_res.text
+        assert bad_res.json()["corrected"] == "зельц з мовай"
+        assert bad_res.json()["edits_count"] == 0
+    finally:
+        await db.execute("DELETE FROM lemmas WHERE id = ANY($1::int[])", inserted_lemmas)
+
+
+async def test_ai_check_text_deep_keeps_wrong_sense_even_with_high_bnk_hits(make_client, db):
+    inserted_lemmas: list[int] = []
+    try:
+        rows = [
+            (
+                "зе́льц",
+                "зельц",
+                "noun",
+                json.dumps(
+                    [{"source": "tsblm2022", "definition": "Каўбасны выраб з мяса і языкоў."}],
+                    ensure_ascii=False,
+                ),
+            ),
+            (
+                "мо́ва",
+                "мова",
+                "noun",
+                json.dumps(
+                    [{"source": "tsblm2022", "definition": "Сродак зносін паміж людзьмі."}],
+                    ensure_ascii=False,
+                ),
+            ),
+            (
+                "язы́к",
+                "язык",
+                "noun",
+                json.dumps(
+                    [{"source": "tsblm2022", "definition": "Рухомы орган у ротавай поласці."}],
+                    ensure_ascii=False,
+                ),
+            ),
+            ("з", "з", "preposition", "[]"),
+        ]
+        for disp, norm, pos, sj in rows:
+            lid = await db.fetchval(
+                "INSERT INTO lemmas (lemma_display, lemma_normalized, lang, pos, in_official, "
+                "official_legacy, in_classical, sources_json) "
+                "VALUES ($1, $2, 'be', $3, true, false, false, $4::jsonb) RETURNING id",
+                disp,
+                norm,
+                pos,
+                sj,
+            )
+            inserted_lemmas.append(lid)
+            if norm == "мова":
+                await db.execute(
+                    "INSERT INTO wordforms (form_normalized, lemma_id, standard) "
+                    "VALUES ('мовай', $1, 'official')",
+                    lid,
+                )
+            if norm == "язык":
+                await db.execute(
+                    "INSERT INTO wordforms (form_normalized, lemma_id, standard) "
+                    "VALUES ('языком', $1, 'official')",
+                    lid,
+                )
+
+        plan_reply = json.dumps(
+            {
+                "sense_checks": [
+                    {"word": "зельц", "fits": True, "note": ""},
+                    {"word": "мовай", "fits": False, "note": "Wrong sense in food context."},
+                ],
+                "suspects": [
+                    {
+                        "original_span": "з мовай",
+                        "lookup_query": "мова",
+                        "issue_type": "wrong_sense",
+                        "candidates": ["з языком"],
+                    }
+                ],
+                "keywords": [],
+            },
+            ensure_ascii=False,
+        )
+        edit_reply = json.dumps(
+            {
+                "sense_checks": [
+                    {"word": "зельц", "fits": True, "note": ""},
+                    {"word": "мовай", "fits": False, "note": "Wrong sense in food context."},
+                ],
+                "edits": [
+                    {
+                        "original": "з мовай",
+                        "replacement": "з языком",
+                        "category": "usage",
+                        "reason": "У гэтым кантэксце трэба «язык», а не «мова».",
+                        "suspect_index": 0,
+                        "candidate_index": 0,
+                    }
+                ],
+                "corrected_text": "зельц з языком",
+            },
+            ensure_ascii=False,
+        )
+        stub = StubClient(plan_reply, edit_reply)
+        corpus = FakeCorpusClient(
+            by_word={
+                "мова": {
+                    "found_ids": [101],
+                    "total_count": 4316,
+                    "sentences": [make_sentence_item(101, subcorpus="teksty")],
+                },
+                "з язык": {"found_ids": [], "total_count": 0, "sentences": []},
+            }
+        )
+        client = make_client(stub, corpus_client=corpus, ai_credits_per_week=5)
+
+        res = await client.post(
+            "/api/ai-check-text",
+            json={"text": "зельц з мовай", "standard": "official", "mode": "deep"},
+        )
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["corrected"] == "зельц з языком"
+        changes = [s for s in body["segments"] if s["kind"] == "change"]
+        assert len(changes) == 1
+        assert changes[0]["category"] == "usage"
+        assert changes[0]["verified"] is True
+        assert changes[0]["verified_by"] == "dictionary"
+        # Stage 1 saw <senses>.
+        assert "<senses>" in stub.prompts[0]
+        # Stage 2 did NOT drop the wrong_sense suspect despite 4316 teksty hits on мова.
+        assert "<evidence>" in stub.prompts[1]
+        assert "candidate [0]: «з языком»" in stub.prompts[1]
+        # Stage 3 did not duplicate мовай in <senses> since it is in <evidence>.
+        assert "«мовай» (мова):" not in stub.prompts[1]
+    finally:
+        await db.execute("DELETE FROM lemmas WHERE id = ANY($1::int[])", inserted_lemmas)

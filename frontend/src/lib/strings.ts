@@ -227,7 +227,7 @@ export const t = {
     "Амаль гатова — правяраем праўкі…",
   ] as const,
   skazyModeSimple: "Хуткая праверка",
-  skazySimpleHint: "Арфаграфія, граматыка і слоўнікі",
+  skazySimpleHint: "Арфаграфія, граматыка, слоўнікі і сэнсавыя памылкі",
   skazyModeDeep: "Глыбокі аналіз з БНК",
   skazyModeMenuLabel: "Абраць рэжым праверкі ШІ",
   skazyDeepHint:
@@ -238,6 +238,7 @@ export const t = {
   skazyVerifiedCorpus: "пацверджана ў БНК",
   skazyLegendBasic: "правапіс і слоўнікі",
   skazyLegendUsage: "ужыванне і спалучальнасць (БНК)",
+  skazyLegendUsageSimple: "сэнс і ўжыванне",
   skazyCorpusLink: "Прыклады ў БНК ↗",
   skazyEditText: "← Рэдагаваць",
   skazyCopy: "Скапіяваць",

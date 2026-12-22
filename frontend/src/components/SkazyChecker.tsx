@@ -644,7 +644,7 @@ export function SkazyChecker({ initialStandard = "official" }: { initialStandard
                           aria-hidden="true"
                           className="inline-block size-2.5 rounded-full border border-usage-border bg-usage-bg"
                         />
-                        {t.skazyLegendUsage}
+                        {aiResult.mode === "deep" ? t.skazyLegendUsage : t.skazyLegendUsageSimple}
                       </span>
                     </div>
                   )}
