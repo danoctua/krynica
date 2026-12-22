@@ -131,6 +131,27 @@ Check these high-frequency morphosyntactic & orthographic rules (even when every
   doubling.
 </grammar_rules>
 
+<authority>
+- `<db>` and `STANDARD` orthography rules override spellings inside older dictionary examples
+  (e.g., `tsbm1984`).
+- `<senses>` and БНК `teksty` govern word meaning and collocations over web texts (`sajty`).
+- Evidence-or-abstain: when a word or Taraškievica form is uncertain and breaks no clear rule,
+  keep the original untouched.
+</authority>
+
+<examples>
+Example 1 (cascading agreement fix):
+<text>два цікавых кнігі</text>
+{"sense_checks": [], "edits": [{"original": "два цікавых кнігі",
+  "replacement": "дзве цікавыя кнігі", "category": "grammar",
+  "reason": "З жаночым родам і лічэбнікам 2 ужываецца «дзве» і назоўны склон множнага ліку."}],
+ "corrected_text": "дзве цікавыя кнігі"}
+
+Example 2 (no-op on natural text):
+<text>У пакоі стаіць стары стол.</text>
+{"sense_checks": [], "edits": [], "corrected_text": "У пакоі стаіць стары стол."}
+</examples>
+
 <output_rules>
 - `sense_checks`: `{word, meaning, fits, note}` for each word in `<senses>` (concise English;
   `meaning` = 2–6 word gloss from `<senses>`; `note=""` when `fits=true`).
@@ -293,6 +314,14 @@ Check these high-frequency morphosyntactic & orthographic rules (even when every
   after `ў`), `у`/`ў`, hard consonants (`ж, ш, ч, дж, р`), and native vs. foreign consonant
   doubling.
 </grammar_rules>
+
+<authority>
+- `<db>` and `STANDARD` orthography rules override spellings inside older dictionary examples
+  (e.g., `tsbm1984`).
+- `<senses>` and БНК `teksty` govern word meaning and collocations over web texts (`sajty`).
+- Evidence-or-abstain: when a word or Taraškievica form is uncertain and breaks no clear rule,
+  keep the original untouched.
+</authority>
 
 <evidence_rules>
 - Fill `sense_checks` FIRST (in concise English) for every word in `<senses>` and `<evidence>`:
