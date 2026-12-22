@@ -1119,6 +1119,54 @@ def _format_deep_corpus_block(
     return "\n".join(blocks)
 
 
+def _exact_phrase_query(span: str) -> str:
+    raw_words = _WORD_RE.findall(span)
+    keys = [k for w in raw_words[:3] if (k := _safe_key(w))]
+    return " ".join(keys)
+
+
+def _suspect_query_specs(
+    suspect: UsageSuspect, local_ev: dict[str, LocalWordEvidence]
+) -> tuple[tuple[str, CorpusQueryMode], list[tuple[str, str, CorpusQueryMode]]]:
+    """Return `(orig_query, orig_mode)` and `[(cand_text, cand_query, cand_mode), ...]`.
+
+    When `issue_type == "government"` or a candidate lemmatizes to the same query as the
+    original span, switch to `EXACT` inflected forms so BNK can distinguish case endings.
+    """
+    orig_q, orig_mode = _phrase_lookup_query(
+        suspect.lookup_query or suspect.original_span, local_ev
+    )
+    cand_specs: list[tuple[str, str, CorpusQueryMode]] = []
+    has_collision = False
+    for cand in suspect.candidates:
+        cq, cm = _phrase_lookup_query(cand, local_ev)
+        cand_specs.append((cand, cq, cm))
+        if (
+            cq
+            and (cq, cm) == (orig_q, orig_mode)
+            and _norm_span(cand) != _norm_span(suspect.original_span)
+        ):
+            has_collision = True
+
+    if suspect.issue_type == "government" or has_collision:
+        orig_exact = _exact_phrase_query(suspect.original_span)
+        if orig_exact:
+            orig_q, orig_mode = orig_exact, "EXACT"
+        new_cands: list[tuple[str, str, CorpusQueryMode]] = []
+        for cand, cq, cm in cand_specs:
+            if (
+                suspect.issue_type == "government"
+                or _norm_span(cand) != _norm_span(suspect.original_span)
+            ):
+                cand_exact = _exact_phrase_query(cand)
+                if cand_exact:
+                    cq, cm = cand_exact, "EXACT"
+            new_cands.append((cand, cq, cm))
+        cand_specs = new_cands
+
+    return (orig_q, orig_mode), cand_specs
+
+
 def _format_evidence_block(
     suspects: Sequence[UsageSuspect],
     surviving_by_suspect: dict[
@@ -1131,9 +1179,7 @@ def _format_evidence_block(
         return "no suspect constructions flagged for targeted comparison"
     blocks: list[str] = []
     for s_idx, suspect in enumerate(suspects):
-        orig_q, orig_mode = _phrase_lookup_query(
-            suspect.lookup_query or suspect.original_span, local_ev
-        )
+        (orig_q, orig_mode), _ = _suspect_query_specs(suspect, local_ev)
         orig_pair = corpus_results.get((orig_q, orig_mode)) if orig_q else None
         orig_count = orig_pair[0].total_count if orig_pair else "n/a"
         lines = [
@@ -1346,14 +1392,11 @@ async def check_text_ai(
             for suspect in plan.suspects:
                 if _is_acronym(suspect.original_span):
                     continue
-                orig_q, orig_mode = _phrase_lookup_query(
-                    suspect.lookup_query or suspect.original_span, local_ev
-                )
+                (orig_q, orig_mode), cand_specs = _suspect_query_specs(suspect, local_ev)
                 if orig_q:
                     query_specs.append((orig_q, orig_mode))
                     planned_query_pairs.add((orig_q, orig_mode))
-                for cand in suspect.candidates:
-                    cand_q, cand_mode = _phrase_lookup_query(cand, local_ev)
+                for _cand, cand_q, cand_mode in cand_specs:
                     if cand_q:
                         query_specs.append((cand_q, cand_mode))
                         planned_query_pairs.add((cand_q, cand_mode))
@@ -1414,9 +1457,7 @@ async def check_text_ai(
                     and ok_key in attested_oov_keys
                 ):
                     continue
-                orig_q, orig_mode = _phrase_lookup_query(
-                    suspect.lookup_query or suspect.original_span, local_ev
-                )
+                (orig_q, orig_mode), cand_specs = _suspect_query_specs(suspect, local_ev)
                 orig_pair = corpus_results.get((orig_q, orig_mode)) if orig_q else None
                 if (
                     suspect.issue_type not in {"false_friend", "wrong_sense"}
@@ -1428,13 +1469,15 @@ async def check_text_ai(
 
                 kept: list[tuple[int, str, VerificationSource, CorpusResponse | None]] = []
                 cand_pairs: list[tuple[str, str]] = []
-                for cand_text in suspect.candidates:
+                for cand_text, cq, cm in cand_specs:
                     if _norm_span(cand_text) == _norm_span(suspect.original_span):
                         continue
                     cand_words = _WORD_RE.findall(cand_text)
                     tier, cand_resp = _verify_span_words(
                         cand_words, local_ev, corpus_results, standard
                     )
+                    if cm == "EXACT" and cq and (cq, cm) in corpus_results:
+                        cand_resp = corpus_results[(cq, cm)][0]
                     if tier == "unverified":
                         continue
                     # Drop multi-word collocation/government candidates that returned 0 BNK hits.
@@ -1446,7 +1489,6 @@ async def check_text_ai(
                     ):
                         continue
                     kept.append((len(kept), cand_text, tier, cand_resp))
-                    cq, cm = _phrase_lookup_query(cand_text, local_ev)
                     if cq:
                         cand_pairs.append((cq, cm))
                 if not kept:

@@ -1267,3 +1267,87 @@ async def test_ai_check_text_retries_when_edits_not_applied_to_corrected_text(ma
     assert len(stub.prompts) == 2
     assert "<fix>" in stub.prompts[1]
     assert res.json()["corrected"] == "Месца і ровар!"
+
+
+async def test_ai_check_text_deep_uses_exact_bnk_queries_for_government_case_collision(
+    make_client, db
+):
+    inserted_ids: list[int] = []
+    try:
+        rows = [
+            ("па", "па", "preposition", []),
+            ("а́драс", "адрас", "noun", ["адрасу", "адрасе"]),
+            ("піса́ць", "пісаць", "verb", ["пішу"]),
+        ]
+        for disp, norm, pos, forms in rows:
+            lid = await db.fetchval(
+                "INSERT INTO lemmas (lemma_display, lemma_normalized, lang, pos, in_official, "
+                "official_legacy, in_classical, sources_json) "
+                "VALUES ($1, $2, 'be', $3, true, false, false, '[]'::jsonb) RETURNING id",
+                disp,
+                norm,
+                pos,
+            )
+            inserted_ids.append(lid)
+            for form in forms:
+                await db.execute(
+                    "INSERT INTO wordforms (form_normalized, lemma_id, standard) "
+                    "VALUES ($1, $2, 'official')",
+                    form,
+                    lid,
+                )
+
+        plan_reply = json.dumps(
+            {
+                "suspects": [
+                    {
+                        "original_span": "па адрасу",
+                        "lookup_query": "па адрас",
+                        "issue_type": "government",
+                        "candidates": ["па адрасе"],
+                    }
+                ],
+                "keywords": [],
+            },
+            ensure_ascii=False,
+        )
+        edit_reply = json.dumps(
+            {
+                "edits": [
+                    {
+                        "original": "па адрасу",
+                        "replacement": "па адрасе",
+                        "category": "collocation",
+                        "reason": "Прыназоўнік «па» патрабуе меснага склону.",
+                        "suspect_index": 0,
+                        "candidate_index": 0,
+                    }
+                ],
+                "corrected_text": "Пішу па адрасе",
+            },
+            ensure_ascii=False,
+        )
+        stub = StubClient(plan_reply, edit_reply)
+        corpus = FakeCorpusClient(
+            by_word={
+                "па адрасу": {"found_ids": [], "total_count": 0, "sentences": []},
+                "па адрасе": {
+                    "found_ids": [501],
+                    "total_count": 150,
+                    "sentences": [make_sentence_item(501, subcorpus="teksty")],
+                },
+            }
+        )
+        client = make_client(stub, corpus_client=corpus, ai_credits_per_week=5)
+        res = await client.post(
+            "/api/ai-check-text",
+            json={"text": "Пішу па адрасу", "standard": "official", "mode": "deep"},
+        )
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["corrected"] == "Пішу па адрасе"
+        stage3_prompt = stub.prompts[1]
+        assert "query=«па адрасу»; bnk_count=0" in stage3_prompt
+        assert "candidate [0]: «па адрасе» (verified_by=dictionary; bnk_count=150)" in stage3_prompt
+    finally:
+        await db.execute("DELETE FROM lemmas WHERE id = ANY($1::int[])", inserted_ids)
